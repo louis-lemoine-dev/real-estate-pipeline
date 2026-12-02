@@ -11,6 +11,7 @@ so the pages import this module as `data_access` (a sibling module), not as
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
@@ -20,7 +21,13 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from real_estate_pipeline.analysis.listings import listing_stats
-from real_estate_pipeline.analysis.market import latest_sale_date
+from real_estate_pipeline.analysis.market import (
+    ComparableStats,
+    comparable_stats,
+    compare_communes,
+    latest_sale_date,
+    price_trend,
+)
 from real_estate_pipeline.common.db import get_engine
 
 logger = logging.getLogger(__name__)
@@ -32,6 +39,8 @@ DATABASE_UNREACHABLE_MESSAGE = (
 
 # How long the data status is kept before being read again (seconds).
 STATUS_TTL_SECONDS = 600
+# Sold data changes about twice a year, so its figures are kept for an hour.
+SOLD_TTL_SECONDS = 3600
 
 
 @dataclass(frozen=True)
@@ -104,3 +113,63 @@ def show_data_status() -> None:
         st.sidebar.warning(DATABASE_UNREACHABLE_MESSAGE, icon=":material/cloud_off:")
     else:
         st.sidebar.caption(status_line(status))
+
+
+# --- Sold prices (page 1) --------------------------------------------------------
+# Each reader calls one analysis function on the shared engine. A failure raises
+# and is not cached, so the next page load tries again.
+
+
+@st.cache_data(ttl=SOLD_TTL_SECONDS, show_spinner=False)
+def latest_sale() -> date:
+    """The latest sale in the whole transactions table."""
+    return latest_sale_date(shared_engine())
+
+
+@st.cache_data(ttl=SOLD_TTL_SECONDS, show_spinner=False)
+def sold_trend(
+    commune_code: str, segment: str, period: str, start_year: int, end_year: int
+) -> pd.DataFrame:
+    """Median and quartiles per period, from 1 Jan of start_year to 31 Dec of end_year."""
+    return price_trend(
+        shared_engine(),
+        commune_code,
+        segment,
+        period,
+        start=date(start_year, 1, 1),
+        end=date(end_year, 12, 31),
+    )
+
+
+@st.cache_data(ttl=SOLD_TTL_SECONDS, show_spinner=False)
+def sold_comparables(
+    commune_code: str, segment: str, window_months: int, as_of: date
+) -> ComparableStats:
+    """The key figures: comparable sales over window_months ending on as_of."""
+    return comparable_stats(shared_engine(), commune_code, segment, window_months, as_of)
+
+
+@st.cache_data(ttl=SOLD_TTL_SECONDS, show_spinner=False)
+def commune_comparison(segment: str, window_months: int, as_of: date) -> pd.DataFrame:
+    """The twelve communes over the same window."""
+    return compare_communes(shared_engine(), segment, window_months, as_of)
+
+
+def read_or_stop[T](reader: Callable[..., T], *args: object) -> T:
+    """Run a reader; if the database cannot be reached, say so and stop the page.
+
+    The message appears in the main area (the sidebar already carries it), and
+    nothing below the failed read is drawn. The cause goes to the terminal log.
+    """
+    try:
+        shared_engine()
+    except KeyError:
+        logger.warning("Dashboard: DATABASE_URL is not set, so the database cannot be reached.")
+        st.warning(DATABASE_UNREACHABLE_MESSAGE, icon=":material/cloud_off:")
+        st.stop()
+    try:
+        return reader(*args)
+    except SQLAlchemyError as error:
+        logger.warning("Dashboard: database not reachable (%s).", type(error).__name__)
+        st.warning(DATABASE_UNREACHABLE_MESSAGE, icon=":material/cloud_off:")
+        st.stop()

@@ -9,6 +9,7 @@ _Last updated: 2 December 2026. Items resolved since the 3 November version are 
 - **Check for the October 2026 DVF release** (Louis saw an October 2026 update on the DVF site). Our counts were unchanged on 4 Nov 2026, but our source is Cerema's DVF+, which may lag. Roadmap 4.2.10: a read-only count check first, then a full load (about 75 minutes) with Louis's go.
 - **French/English switch** for the dashboard: later task (4.2.9); every label would be written twice.
 - **DPE filters work on listings only:** sold data has no energy rating.
+- **Low-sample stretches of the trend are not dashed yet** (page 1): they show as hollow points with a tooltip note and the low-sample badge. A dashed segment needs an extra Altair layer; add it if it reads better.
 - **Monthly listing charts need regular scraping** to fill (one point today); scheduling is Phase 7.
 
 ### New since 4 November 2026

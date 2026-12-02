@@ -18,7 +18,7 @@ rebuilt here, in SQL terms. That duplication is accepted in docs/decisions.md.
 from __future__ import annotations
 
 import calendar
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from typing import Any
 
@@ -67,11 +67,31 @@ DEFAULT_MIN_SAMPLE = 30
 
 # Period name -> pandas period frequency. Yearly is the default for the
 # dashboard: quarterly medians are meaningless in the small communes
-# (Saint-Mandrier has about 7 house sales a quarter).
-_PERIOD_FREQUENCIES = {"year": "Y", "quarter": "Q"}
+# (Saint-Mandrier has about 7 house sales a quarter). Monthly exists for the
+# asking-versus-sold page, which lines months up with the listings; it is only
+# meaningful in Toulon and is flagged low_sample almost everywhere else.
+_PERIOD_FREQUENCIES = {"year": "Y", "quarter": "Q", "month": "M"}
 
 SALES_COLUMNS = ["id_mutation", "date", "price", "surface_bati", "price_per_m2"]
-TREND_COLUMNS = ["period_start", "median_price_per_m2", "sale_count", "low_sample"]
+TREND_COLUMNS = [
+    "period_start",
+    "median_price_per_m2",
+    "q25_price_per_m2",
+    "q75_price_per_m2",
+    "sale_count",
+    "low_sample",
+]
+COMPARISON_COLUMNS = [
+    "commune_code",
+    "segment",
+    "window_start",
+    "window_end",
+    "sale_count",
+    "median_price_per_m2",
+    "q25_price_per_m2",
+    "q75_price_per_m2",
+    "low_sample",
+]
 
 
 def _get_segment(name: str) -> Segment:
@@ -162,13 +182,16 @@ def median_price_per_m2_by_period(
 
     `sales` is what `fetch_market_sales` returns. Median rather than mean:
     price per m2 is heavily right-skewed and a few exceptional sales distort
-    an average badly (Cerema's own guidance). `period` is "year" or "quarter".
+    an average badly (Cerema's own guidance). `period` is "year", "quarter" or
+    "month".
 
     Returns one row per period, oldest first, with columns period_start (the
-    first day of the period), median_price_per_m2, sale_count and low_sample.
+    first day of the period), median_price_per_m2, q25_price_per_m2 and
+    q75_price_per_m2 (a quarter of the sales sold below and above them; linear
+    interpolation, as Postgres' percentile_cont does), sale_count and low_sample.
     The median is NEVER hidden because of a small sample: low_sample is simply
     True when sale_count is below `min_sample`, and the caller decides how to
-    show it. A period with no sales at all has no median to give (NaN) and a
+    show it. A period with no sales at all has no figures to give (NaN) and a
     sale_count of 0; such periods between the first and last sale are kept in
     the result, so a chart does not silently join across a gap. An empty
     input gives an empty frame with the same columns.
@@ -183,6 +206,8 @@ def median_price_per_m2_by_period(
             {
                 "period_start": pd.Series(dtype="datetime64[ns]"),
                 "median_price_per_m2": pd.Series(dtype="float64"),
+                "q25_price_per_m2": pd.Series(dtype="float64"),
+                "q75_price_per_m2": pd.Series(dtype="float64"),
                 "sale_count": pd.Series(dtype="int64"),
                 "low_sample": pd.Series(dtype="bool"),
             }
@@ -193,11 +218,15 @@ def median_price_per_m2_by_period(
     by_period = sales.groupby(periods)["price_per_m2"]
     every_period = pd.period_range(periods.min(), periods.max(), freq=frequency)
     medians = by_period.median().reindex(every_period)
+    q25 = by_period.quantile(0.25, interpolation="linear").reindex(every_period)
+    q75 = by_period.quantile(0.75, interpolation="linear").reindex(every_period)
     counts = by_period.count().reindex(every_period, fill_value=0).astype("int64")
     return pd.DataFrame(
         {
             "period_start": every_period.to_timestamp(),
             "median_price_per_m2": medians.to_numpy(dtype="float64"),
+            "q25_price_per_m2": q25.to_numpy(dtype="float64"),
+            "q75_price_per_m2": q75.to_numpy(dtype="float64"),
             "sale_count": counts.to_numpy(),
             "low_sample": (counts < min_sample).to_numpy(),
         }
@@ -347,3 +376,33 @@ def comparable_stats(
     window_start = _window_start(window_end, window_months)
     sales = fetch_market_sales(engine, commune_code, segment, window_start, window_end)
     return summarize_comparables(sales, commune_code, segment, window_start, window_end, min_sample)
+
+
+def compare_communes(
+    engine: Engine,
+    segment: str,
+    window_months: int = 12,
+    as_of: date | None = None,
+    min_sample: int = DEFAULT_MIN_SAMPLE,
+) -> pd.DataFrame:
+    """The comparable sold prices of every one of the twelve communes, side by side.
+
+    One row per commune (columns COMPARISON_COLUMNS), in the order of
+    DEFAULT_COMMUNE_CODES, each built by `comparable_stats`. The window end is
+    worked out once (`as_of`, else the latest sale in the whole table), so every
+    commune is compared over exactly the same window. A commune with no sale in
+    the window keeps its row, with a count of 0 and no figures (NaN).
+
+    Raises:
+        ValueError: as `comparable_stats`.
+    """
+    _get_segment(segment)
+    window_end = as_of if as_of is not None else latest_sale_date(engine)
+    rows = [
+        asdict(comparable_stats(engine, code, segment, window_months, window_end, min_sample))
+        for code in DEFAULT_COMMUNE_CODES
+    ]
+    frame = pd.DataFrame(rows, columns=COMPARISON_COLUMNS)
+    for column in ("median_price_per_m2", "q25_price_per_m2", "q75_price_per_m2"):
+        frame[column] = frame[column].astype("float64")
+    return frame

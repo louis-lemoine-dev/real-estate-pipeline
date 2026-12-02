@@ -59,6 +59,8 @@ Defined once in `dvf/orchestrator.py` (`DEFAULT_COMMUNE_CODES`); the runner acce
 - Streamlit pages go in `dashboard/app_pages/`, never `pages/`: a `pages/` folder switches on Streamlit's older automatic menu, which clashes with `st.navigation`.
 - `AppTest.from_file` resolves a relative path against the test file, not the repo root: pass an absolute path. Clear `st.cache_resource` and `st.cache_data` between tests, or an engine or result from one test leaks into the next.
 - `pd.Timestamp("...")` is typed as `Timestamp | NaTType`: Pyright refuses it where a `Timestamp` is expected. Check `isinstance` inside a small helper that returns `pd.Timestamp`; a module-level `assert` does not narrow the type inside other functions.
+- Streamlit's agent API takes the labels people see, not the values behind them: `{"sold_commune": "Saint-Mandrier-sur-Mer"}`, not the code `83153` (a code gives HTTP 400 `invalid_value`). In the headless tester, `app.warning` counts the sidebar too: use `app.main.warning` for the main area.
+- In a hand mutation script, copy the search text from the file after `ruff format`: the formatter reflows long lines, and a stale search text stops the script (nothing is changed, but the remaining mutants do not run).
 - Streamlit's "install the Watchdog module" message at startup is optional (it only makes the app reload on code changes).
 - Merging can be refused with green checks if `main` moved: `gh pr update-branch <number>`, then re-check and merge (never `--admin`).
 - Notion `alter column` drops `COMMENT` annotations: field descriptions must be re-added in the UI afterwards.

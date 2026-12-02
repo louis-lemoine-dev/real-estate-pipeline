@@ -22,7 +22,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.engine import Engine
 
+from real_estate_pipeline.analysis import market
 from real_estate_pipeline.analysis.market import (
+    COMPARISON_COLUMNS,
     DEFAULT_MIN_SAMPLE,
     MIN_PRICE,
     SALES_COLUMNS,
@@ -32,6 +34,7 @@ from real_estate_pipeline.analysis.market import (
     _sales_frame,
     _window_start,
     comparable_stats,
+    compare_communes,
     fetch_market_sales,
     latest_sale_date,
     median_price_per_m2_by_period,
@@ -41,6 +44,7 @@ from real_estate_pipeline.analysis.market import (
 from real_estate_pipeline.dvf.cleaning import clean_transactions
 from real_estate_pipeline.dvf.load import load_transactions
 from real_estate_pipeline.dvf.models import Transaction
+from real_estate_pipeline.dvf.orchestrator import DEFAULT_COMMUNE_CODES
 
 TOULON = "83137"
 HYERES = "83069"
@@ -450,12 +454,93 @@ def test_no_sales_gives_an_empty_frame_with_the_right_columns():
     assert list(result.columns) == TREND_COLUMNS
     assert result["sale_count"].dtype == "int64"
     assert result["median_price_per_m2"].dtype == "float64"
+    assert result["q25_price_per_m2"].dtype == "float64"
+    assert result["q75_price_per_m2"].dtype == "float64"
     assert result["low_sample"].dtype == "bool"
 
 
 def test_an_unknown_period_is_refused():
-    with pytest.raises(ValueError, match="Unknown period 'month'"):
-        median_price_per_m2_by_period(_n_sales(3), "month")
+    with pytest.raises(ValueError, match="Unknown period 'week'"):
+        median_price_per_m2_by_period(_n_sales(3), "week")
+
+
+def test_trend_columns_in_order():
+    assert TREND_COLUMNS == [
+        "period_start",
+        "median_price_per_m2",
+        "q25_price_per_m2",
+        "q75_price_per_m2",
+        "sale_count",
+        "low_sample",
+    ]
+
+
+def test_quartiles_per_period_interpolate_linearly():
+    # 1,000 / 2,000 / 3,000 / 4,000: linear quartiles are 1,750 and 3,250 (as
+    # Postgres' percentile_cont gives), distinct from the median of 2,500.
+    sales = _sales(
+        (date(2023, 1, 1), 1000.0),
+        (date(2023, 2, 1), 2000.0),
+        (date(2023, 3, 1), 3000.0),
+        (date(2023, 4, 1), 4000.0),
+    )
+
+    result = median_price_per_m2_by_period(sales, "year")
+
+    assert result["median_price_per_m2"].tolist() == [2500.0]
+    assert result["q25_price_per_m2"].tolist() == [1750.0]
+    assert result["q75_price_per_m2"].tolist() == [3250.0]
+
+
+def test_quartiles_are_computed_for_each_period_separately():
+    sales = _sales(
+        (date(2023, 1, 1), 1000.0),
+        (date(2023, 2, 1), 3000.0),
+        (date(2024, 1, 1), 5000.0),
+        (date(2024, 2, 1), 9000.0),
+    )
+
+    result = median_price_per_m2_by_period(sales, "year")
+
+    assert result["q25_price_per_m2"].tolist() == [1500.0, 6000.0]
+    assert result["q75_price_per_m2"].tolist() == [2500.0, 8000.0]
+
+
+def test_a_single_sale_has_its_own_price_as_both_quartiles():
+    result = median_price_per_m2_by_period(_sales((date(2023, 5, 1), 2700.0)), "year")
+
+    assert result["q25_price_per_m2"].tolist() == [2700.0]
+    assert result["q75_price_per_m2"].tolist() == [2700.0]
+
+
+def test_a_period_with_no_sales_has_no_quartiles():
+    sales = _sales((date(2020, 5, 1), 1000.0), (date(2022, 5, 1), 3000.0))
+
+    result = median_price_per_m2_by_period(sales, "year")
+
+    assert pd.isna(result["q25_price_per_m2"].iloc[1])
+    assert pd.isna(result["q75_price_per_m2"].iloc[1])
+    assert result["q25_price_per_m2"].iloc[0] == 1000.0
+
+
+def test_months_split_on_the_month_boundary_and_keep_empty_months():
+    sales = _sales(
+        (date(2025, 1, 31), 1000.0),
+        (date(2025, 2, 1), 2000.0),
+        (date(2025, 4, 30), 3000.0),
+    )
+
+    result = median_price_per_m2_by_period(sales, "month")
+
+    assert result["period_start"].tolist() == [
+        pd.Timestamp("2025-01-01"),
+        pd.Timestamp("2025-02-01"),
+        pd.Timestamp("2025-03-01"),
+        pd.Timestamp("2025-04-01"),
+    ]
+    assert result["sale_count"].tolist() == [1, 1, 0, 1]
+    assert result["median_price_per_m2"].iloc[1] == 2000.0
+    assert pd.isna(result["median_price_per_m2"].iloc[2])
 
 
 # --- price_trend: fetch and summarise together, against in-memory SQLite ---
@@ -742,3 +827,127 @@ def test_comparable_stats_refuses_an_unknown_commune_or_segment(sqlite_engine: E
         comparable_stats(sqlite_engine, "83999", "apartment")
     with pytest.raises(ValueError, match="Unknown segment"):
         comparable_stats(sqlite_engine, TOULON, "castle")
+
+
+# --- compare_communes: the twelve communes over one shared window, SQLite ---
+
+
+def _by_commune(frame: pd.DataFrame) -> dict[str, dict[str, Any]]:
+    return {row["commune_code"]: row for row in frame.to_dict("records")}
+
+
+def test_compare_communes_gives_one_row_per_commune_in_the_known_order(sqlite_engine: Engine):
+    _store(sqlite_engine, _transaction(1))
+
+    result = compare_communes(sqlite_engine, "apartment", as_of=date(2025, 12, 31))
+
+    assert list(result.columns) == COMPARISON_COLUMNS
+    assert result["commune_code"].tolist() == list(DEFAULT_COMMUNE_CODES)
+    assert set(result["segment"]) == {"apartment"}
+
+
+def test_compare_communes_figures_match_comparable_stats_for_each_commune(sqlite_engine: Engine):
+    _store(
+        sqlite_engine,
+        _transaction(1, price=120000.0),  # Toulon, 2,000 per m2
+        _transaction(2, price=240000.0),  # Toulon, 4,000 per m2
+        _transaction(3, commune_code=HYERES, price=180000.0),  # Hyeres, 3,000 per m2
+    )
+
+    rows = _by_commune(compare_communes(sqlite_engine, "apartment", as_of=date(2025, 12, 31)))
+
+    toulon = comparable_stats(sqlite_engine, TOULON, "apartment", as_of=date(2025, 12, 31))
+    assert rows[TOULON]["sale_count"] == toulon.sale_count == 2
+    assert rows[TOULON]["median_price_per_m2"] == toulon.median_price_per_m2 == 3000.0
+    assert rows[TOULON]["q25_price_per_m2"] == toulon.q25_price_per_m2 == 2500.0
+    assert rows[TOULON]["q75_price_per_m2"] == toulon.q75_price_per_m2 == 3500.0
+    assert rows[HYERES]["sale_count"] == 1
+    assert rows[HYERES]["median_price_per_m2"] == 3000.0
+
+
+def test_compare_communes_keeps_communes_without_sales_with_no_figures(sqlite_engine: Engine):
+    _store(sqlite_engine, _transaction(1))
+
+    rows = _by_commune(compare_communes(sqlite_engine, "apartment", as_of=date(2025, 12, 31)))
+
+    assert rows[HYERES]["sale_count"] == 0
+    assert pd.isna(rows[HYERES]["median_price_per_m2"])
+    assert pd.isna(rows[HYERES]["q25_price_per_m2"])
+    assert pd.isna(rows[HYERES]["q75_price_per_m2"])
+    assert rows[HYERES]["low_sample"]
+
+
+def test_compare_communes_shares_one_window_ending_on_the_latest_sale(sqlite_engine: Engine):
+    """The latest sale is in Hyeres; Toulon is compared over the same window."""
+    _store(
+        sqlite_engine,
+        _transaction(1, date=date(2024, 12, 30), year=2024),  # outside a year ending 31 Dec 2025
+        _transaction(2, date=date(2025, 3, 1)),
+        _transaction(3, date=date(2025, 12, 31), commune_code=HYERES),
+    )
+
+    result = compare_communes(sqlite_engine, "apartment")
+
+    assert set(result["window_end"]) == {date(2025, 12, 31)}
+    assert set(result["window_start"]) == {date(2025, 1, 1)}
+    assert _by_commune(result)[TOULON]["sale_count"] == 1
+
+
+def test_compare_communes_looks_up_the_latest_sale_once_for_all_communes(
+    sqlite_engine: Engine, monkeypatch: pytest.MonkeyPatch
+):
+    """One lookup, then the same end date passed to every commune: twelve lookups
+    would give the same window today, but could differ if data changed mid-way."""
+    _store(sqlite_engine, _transaction(1))
+    calls: list[Engine] = []
+    real_latest = market.latest_sale_date
+
+    def counting_latest(engine: Engine) -> date:
+        calls.append(engine)
+        return real_latest(engine)
+
+    monkeypatch.setattr(market, "latest_sale_date", counting_latest)
+
+    compare_communes(sqlite_engine, "apartment")
+
+    assert len(calls) == 1
+
+
+def test_compare_communes_passes_window_months_as_of_and_min_sample(sqlite_engine: Engine):
+    _store(
+        sqlite_engine,
+        _transaction(1, date=date(2025, 2, 1)),
+        _transaction(2, date=date(2025, 10, 1)),
+    )
+
+    half = compare_communes(
+        sqlite_engine, "apartment", window_months=6, as_of=date(2025, 12, 31), min_sample=1
+    )
+    earlier = compare_communes(sqlite_engine, "apartment", as_of=date(2025, 6, 30))
+
+    toulon_half = _by_commune(half)[TOULON]
+    assert toulon_half["window_start"] == date(2025, 7, 1)
+    assert toulon_half["sale_count"] == 1
+    assert not toulon_half["low_sample"]  # 1 sale, threshold 1
+    assert _by_commune(earlier)[TOULON]["sale_count"] == 1  # only the February sale
+    assert _by_commune(earlier)[TOULON]["low_sample"]  # default threshold of 30
+
+
+def test_compare_communes_uses_the_segment(sqlite_engine: Engine):
+    _store(
+        sqlite_engine,
+        _transaction(1),
+        _transaction(2, property_type_code="111", property_type_label="UNE MAISON"),
+        _transaction(3, property_type_code="111", property_type_label="UNE MAISON"),
+    )
+
+    houses = compare_communes(sqlite_engine, "house", as_of=date(2025, 12, 31))
+
+    assert _by_commune(houses)[TOULON]["sale_count"] == 2
+    assert set(houses["segment"]) == {"house"}
+
+
+def test_compare_communes_refuses_an_unknown_segment_before_reading(sqlite_engine: Engine):
+    # Empty table: an unknown segment must be refused before the latest sale is looked up.
+    with pytest.raises(ValueError, match="Unknown segment"):
+        compare_communes(sqlite_engine, "castle")
