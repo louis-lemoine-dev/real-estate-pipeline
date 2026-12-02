@@ -18,6 +18,13 @@ from real_estate_pipeline.analysis.listings import DPE_LETTERS, ROOM_BUCKETS, Li
 ROOM_LABELS = {bucket: f"T{bucket}" for bucket in ROOM_BUCKETS} | {ROOM_BUCKETS[-1]: "T5+"}
 DPE_OPTIONS = list(DPE_LETTERS)
 
+# The always-visible banner of every page that uses listings (pages 2 and 3).
+LIVE_BANNER_TITLE = "Live does not mean still for sale"
+LIVE_BANNER_TEXT = (
+    "Only about 140 Toulon results can be reached and the list shifts between runs, "
+    'so a listing can drop out of view without being sold. "Live" means "not marked gone".'
+)
+
 
 @dataclass(frozen=True)
 class SegmentFigures:

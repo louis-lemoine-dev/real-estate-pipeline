@@ -72,13 +72,7 @@ st.caption(
     f"What sellers ask on ParuVendu per m², live listings{as_of}. Asking prices, "
     "not sale prices." + (f" Filtered: {filters}." if filters else "")
 )
-st.warning(
-    "Only about 140 Toulon results can be reached and the list shifts between runs, "
-    'so a listing can drop out of view without being sold. "Live" means "not '
-    'marked gone".',
-    icon=":material/warning:",
-    title="Live does not mean still for sale",
-)
+st.warning(view.LIVE_BANNER_TEXT, icon=":material/warning:", title=view.LIVE_BANNER_TITLE)
 
 # --- One card per property type ----------------------------------------------------
 shown: list[view.SegmentFigures] = []
