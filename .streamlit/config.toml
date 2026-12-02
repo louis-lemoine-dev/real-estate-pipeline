@@ -1,0 +1,34 @@
+# Streamlit settings for the dashboard. Streamlit reads this file from the
+# folder the app is started in, so start it from the repo root:
+#   poetry run streamlit run dashboard/app.py
+# Colours, font and shapes come from docs/design-system.md (warm neutrals,
+# 2 Dec 2026). Option names checked against Streamlit 1.67 (`streamlit config show`).
+
+[browser]
+# Streamlit sends anonymous usage statistics by default: turned off.
+gatherUsageStats = false
+
+[client]
+# Keep the top-right menu small for viewers.
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#1F3B77"              # navy: sold prices, accents, selected controls
+backgroundColor = "#FBF8F3"           # warm page background
+secondaryBackgroundColor = "#F3EEE6"  # warm beige for widgets and code blocks
+textColor = "#1F1B16"                 # warm near-black
+linkColor = "#1F3B77"
+borderColor = "#E6DED2"
+showWidgetBorder = true
+dataframeHeaderBackgroundColor = "#F3EEE6"
+baseRadius = "0.75rem"
+buttonRadius = "full"
+# Inter from Google Fonts (Google sees the visitor's address: fine for a local app).
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+# Chart series in order: navy (sold), then terracotta (asking).
+chartCategoricalColors = ["#1F3B77", "#C8452F"]
+
+[theme.sidebar]
+backgroundColor = "#F3EEE6"           # warm beige sidebar
+secondaryBackgroundColor = "#FFFFFF"  # white inputs on the beige sidebar

@@ -27,5 +27,8 @@ build/
 # macOS
 .DS_Store
 
+# Streamlit secrets file: never used (credentials live in .env), ignored as a guard
+.streamlit/secrets.toml
+
 CLAUDE.local.md
 .claude/settings.local.json

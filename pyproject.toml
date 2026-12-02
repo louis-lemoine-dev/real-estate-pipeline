@@ -14,7 +14,8 @@ dependencies = [
     "openpyxl (>=3.1.5,<4.0.0)",
     "sqlalchemy (>=2.0.52,<3.0.0)",
     "psycopg[binary] (>=3.3.4,<4.0.0)",
-    "python-dotenv (>=1.2.2,<2.0.0)"
+    "python-dotenv (>=1.2.2,<2.0.0)",
+    "streamlit (>=1.67.0,<1.68.0)"
 ]
 
 
@@ -53,7 +54,12 @@ exclude = [
     "**/.venv",
     "scratch",
 ]
+# Streamlit runs dashboard/app.py with only dashboard/ on the import path, so the
+# dashboard imports its helpers as sibling modules (`import data_access`).
+extraPaths = ["dashboard"]
 
 
 [tool.pytest]
 testpaths = ["tests"]
+# Same reason as pyright's extraPaths: the dashboard's helpers are sibling modules.
+pythonpath = ["dashboard"]
