@@ -1,8 +1,16 @@
 # Open questions & parking lot
 
-_Last updated: 22 November 2026. Items resolved since the 3 November version are listed at the end, with the outcome._
+_Last updated: 2 December 2026. Items resolved since the 3 November version are listed at the end, with the outcome._
 
 ## Open
+
+### New since 2 December 2026 (dashboard design)
+- **Area within Toulon (Mourillon versus Pont-du-Las).** Louis's priority for comparing like with like. Sold data stores only the commune; listing cards say only "Toulon (83)". To research: whether the listing description or the listing's own page names the area, and whether the DVF+ API offers a finer field (cadastral section). The design shows the filter greyed out until then.
+- **Check for the October 2026 DVF release** (Louis saw an October 2026 update on the DVF site). Our counts were unchanged on 4 Nov 2026, but our source is Cerema's DVF+, which may lag. Roadmap 4.2.10: a read-only count check first, then a full load (about 75 minutes) with Louis's go.
+- **French/English switch** for the dashboard: later task (4.2.9); every label would be written twice.
+- **DPE filters work on listings only:** sold data has no energy rating.
+- **Monthly listing charts need regular scraping** to fill (one point today); scheduling is Phase 7.
+- **The read-only database connector did not answer on 2 Dec 2026.** Possibly the free-tier pause after inactivity; Louis may need to restore the project before the next database step.
 
 ### New since 4 November 2026
 - **The first-request retry budget is thin.** Hyères needed 4 of its 5 attempts in the second full load. A failed commune is recorded and can be re-run with the command the report prints, so a failure costs time, not data; consider raising the budget before scheduling (Phase 7).
