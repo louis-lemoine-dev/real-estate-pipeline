@@ -140,7 +140,7 @@ def test_not_counted_lines_name_each_kind_of_left_out_listing():
     lines = view.not_counted_lines(stats, [card for card in shown if card])
 
     assert lines[0].startswith("3 live listings of other types")
-    assert lines[1].startswith("1 listings shown above have no surface")
+    assert lines[1].startswith("1 listing shown above has no surface")
     assert lines[2].startswith("5 listings left out by the rooms or DPE filters")
     assert lines[3].startswith("Listings marked gone")
 
@@ -174,6 +174,22 @@ def test_has_median():
     assert view.has_median(_history(SAMPLE))
     assert not view.has_median(_history(_listings({"surface_m2": None})))
     assert not view.has_median(_history(SAMPLE.iloc[0:0]))
+
+
+def test_listings_word_is_singular_for_one():
+    assert view.listings_word(1) == "1 listing"
+    assert view.listings_word(0) == "0 listings"
+    assert view.listings_word(3, "live") == "3 live listings"
+    assert view.listings_word(1, "live") == "1 live listing"
+
+
+def test_price_drop_text_for_a_single_drop():
+    listings = _listings({})
+    events = pd.DataFrame({"listing_id": ["L1"], "delta_eur": [-5000]})
+    figures = view.segment_figures(_stats(listings, events), TOULON, "apartment")
+    assert figures is not None
+
+    assert view.price_drop_text([figures]) == "1 listing has lowered its price (1 drop in all)."
 
 
 def test_month_label():
@@ -307,7 +323,7 @@ def test_low_sample_badge_on_a_thin_group(fake_data):
     app.run()
 
     badges = [text for text in _markdown(app) if "Low sample" in text]
-    assert badges and "1 listings" in badges[0]
+    assert badges and "Low sample (1 listing)" in badges[0]
     assert "No live apartments listed in Le Revest-les-Eaux yet." in _captions(app)
 
 

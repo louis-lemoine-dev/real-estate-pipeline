@@ -33,6 +33,12 @@ class SegmentFigures:
     price_drop_events: int
 
 
+def listings_word(count: int, adjective: str = "") -> str:
+    """3 -> "3 listings", 1 -> "1 listing"; an optional word goes before the noun."""
+    noun = "listing" if count == 1 else "listings"
+    return f"{count} {adjective} {noun}" if adjective else f"{count} {noun}"
+
+
 def _number(value: object) -> float | None:
     return None if value is None or pd.isna(value) else float(value)  # type: ignore[arg-type]
 
@@ -73,16 +79,19 @@ def not_counted_lines(stats: ListingStats, figures: list[SegmentFigures]) -> lis
     lines = []
     if stats.unmatched:
         lines.append(
-            f"{stats.unmatched} live listings of other types (buildings, parking) or outside "
-            "the twelve communes: counted, not priced."
+            f"{listings_word(stats.unmatched, 'live')} of other types (buildings, parking) "
+            "or outside the twelve communes: counted, not priced."
         )
     without_surface = sum(card.live_count - card.with_surface_count for card in figures)
     if without_surface:
-        lines.append(f"{without_surface} listings shown above have no surface, so no price per m².")
+        verb = "has" if without_surface == 1 else "have"
+        lines.append(
+            f"{listings_word(without_surface)} shown above {verb} no surface, so no price per m²."
+        )
     if stats.filtered_out:
         lines.append(
-            f"{stats.filtered_out} listings left out by the rooms or DPE filters (another "
-            "value, or none stated)."
+            f"{listings_word(stats.filtered_out)} left out by the rooms or DPE filters "
+            "(another value, or none stated)."
         )
     lines.append("Listings marked gone (not seen in two runs): left out, never shown as sold.")
     return lines
@@ -94,7 +103,9 @@ def price_drop_text(figures: list[SegmentFigures]) -> str:
     if not events:
         return "No price drop recorded yet: none of these listings has lowered its price so far."
     listings = sum(card.listings_with_price_drop for card in figures)
-    return f"{listings} listings have lowered their price ({events} drops in all)."
+    verb = "has lowered its" if listings == 1 else "have lowered their"
+    drops = "1 drop" if events == 1 else f"{events} drops"
+    return f"{listings_word(listings)} {verb} price ({drops} in all)."
 
 
 def has_median(months: pd.DataFrame) -> bool:

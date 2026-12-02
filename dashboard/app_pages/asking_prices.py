@@ -110,7 +110,7 @@ for column, (name, plural) in zip(cards, sold_view.SEGMENT_PLURALS.items(), stri
         small[2].markdown(f"**{figures.listings_with_price_drop}**  \nwith a price drop")
         if figures.low_sample:
             st.badge(
-                f"Low sample ({figures.with_surface_count} listings)",
+                f"Low sample ({view.listings_word(figures.with_surface_count)})",
                 icon=":material/warning:",
                 color="orange",
                 help="Fewer than 30 listings with a surface: the figures are shown, but "
@@ -144,10 +144,12 @@ with right.container(border=True):
             alt=f"Median asking price per m² of {plural} in {commune_name} each month, "
             "with the middle half of the listings.",
         )
-    st.caption(
-        collecting + " Hollow squares: fewer than 30 listings with a surface. The price is "
-        "the one at the end of each month."
-    )
+        st.caption(
+            collecting + " Hollow squares: fewer than 30 listings with a surface. The price "
+            "is the one at the end of each month."
+        )
+    else:
+        st.caption(collecting)
 
 # --- Price drops and what is not counted -------------------------------------------
 left, right = st.columns(2)
