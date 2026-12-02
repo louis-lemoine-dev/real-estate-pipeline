@@ -27,5 +27,12 @@ build/
 # macOS
 .DS_Store
 
+# Streamlit secrets file: never used (credentials live in .env), ignored as a guard
+.streamlit/secrets.toml
+
+# Streamlit agent skills (environment-specific symlinks into .venv, from `streamlit skills`)
+.agents/skills/developing-with-streamlit
+.claude/skills/developing-with-streamlit
+
 CLAUDE.local.md
 .claude/settings.local.json
