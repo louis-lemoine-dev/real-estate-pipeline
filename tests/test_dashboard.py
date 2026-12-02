@@ -26,15 +26,22 @@ TIMEOUT_SECONDS = 30
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
 
 VIEWS = [
-    ("views/sold_prices.py", "Sold prices"),
-    ("views/asking_prices.py", "Asking prices"),
-    ("views/asking_vs_sold.py", "Asking versus sold"),
-    ("views/check_price.py", "Check a price"),
-    ("views/opportunities.py", "Opportunities"),
+    ("app_pages/sold_prices.py", "Sold prices"),
+    ("app_pages/asking_prices.py", "Asking prices"),
+    ("app_pages/asking_vs_sold.py", "Asking versus sold"),
+    ("app_pages/check_price.py", "Check a price"),
+    ("app_pages/opportunities.py", "Opportunities"),
 ]
 
-AS_OF = pd.Timestamp("2026-11-20 21:59", tz="UTC")
-assert isinstance(AS_OF, pd.Timestamp)  # pandas' type hints allow NaT here; it is a real time
+
+def _timestamp(text: str) -> pd.Timestamp:
+    # pandas' type hints allow NaT ("not a time") here; these are real times.
+    value = pd.Timestamp(text, tz="UTC")
+    assert isinstance(value, pd.Timestamp)
+    return value
+
+
+AS_OF = _timestamp("2026-11-20 21:59")
 
 STATUS = data_access.DataStatus(
     latest_sale=date(2025, 12, 31),
