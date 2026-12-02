@@ -348,3 +348,33 @@ def test_page_says_so_and_stops_when_the_database_is_down(fake_data, monkeypatch
     assert not app.exception
     assert data_access.DATABASE_UNREACHABLE_MESSAGE in [w.value for w in app.main.warning]
     assert not app.title  # nothing below the failed read is drawn
+
+
+# --- The two readers pass every filter through to the analysis functions ---
+
+
+def test_the_readers_pass_the_filters_to_the_analysis_functions(monkeypatch: pytest.MonkeyPatch):
+    """Every page test replaces the readers, so this checks the readers themselves."""
+    calls: list[Any] = []
+    st.cache_data.clear()
+    monkeypatch.setattr(data_access, "shared_engine", lambda: "engine")
+
+    def fake_stats(engine: Any, **kwargs: Any) -> ListingStats:
+        calls.append(("stats", engine, kwargs))
+        return _stats(SAMPLE)
+
+    def fake_history(engine: Any, commune: str, segment: str, **kwargs: Any) -> pd.DataFrame:
+        calls.append(("history", engine, commune, segment, kwargs))
+        return _history(SAMPLE)
+
+    monkeypatch.setattr(data_access, "listing_stats", fake_stats)
+    monkeypatch.setattr(data_access, "listing_history", fake_history)
+
+    data_access.asking_stats((3, 5), ("C",))
+    data_access.asking_history(LE_REVEST, "house", (2,), ("A", "B"))
+    st.cache_data.clear()
+
+    assert calls == [
+        ("stats", "engine", {"rooms": (3, 5), "dpe": ("C",)}),
+        ("history", "engine", LE_REVEST, "house", {"rooms": (2,), "dpe": ("A", "B")}),
+    ]
