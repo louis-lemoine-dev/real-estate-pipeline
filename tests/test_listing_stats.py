@@ -23,11 +23,17 @@ from sqlalchemy.engine import Engine
 
 from real_estate_pipeline.analysis.listings import (
     COMMUNE_NAMES,
+    MONTH_COLUMNS,
     PROPERTY_TYPE_SEGMENTS,
     SUMMARY_COLUMNS,
     commune_code_from_location,
+    filter_listings,
+    listing_history,
     listing_stats,
     match_listings,
+    prices_at,
+    room_bucket,
+    summarize_listing_months,
     summarize_listings,
 )
 from real_estate_pipeline.analysis.market import SEGMENTS
@@ -351,6 +357,7 @@ def sqlite_engine() -> Engine:
         metadata,
         Column("id", Integer, primary_key=True, autoincrement=True),
         Column("listing_id", String, nullable=False),
+        Column("detected_at", DateTime, nullable=False),
         Column("old_price", Integer, nullable=False),
         Column("new_price", Integer, nullable=False),
         Column("delta_eur", Integer, nullable=False),
@@ -381,13 +388,20 @@ def _store(engine: Engine, *rows: dict) -> None:
         connection.execute(table.insert(), records)
 
 
-def _store_drop(engine: Engine, listing_id: str, old_price: int, new_price: int) -> None:
+def _store_drop(
+    engine: Engine,
+    listing_id: str,
+    old_price: int,
+    new_price: int,
+    detected_at: datetime = NOW,
+) -> None:
     table = Table("price_change_events", MetaData(), autoload_with=engine)
     with engine.begin() as connection:
         connection.execute(
             table.insert(),
             {
                 "listing_id": listing_id,
+                "detected_at": detected_at,
                 "old_price": old_price,
                 "new_price": new_price,
                 "delta_eur": new_price - old_price,
@@ -468,3 +482,280 @@ def test_an_empty_database_gives_an_empty_table_and_zeros(sqlite_engine: Engine)
     assert list(stats.by_segment.columns) == SUMMARY_COLUMNS
     assert (stats.live_total, stats.unmatched) == (0, 0)
     assert stats.as_of is None
+
+
+# --- room and DPE filters ---
+
+
+@pytest.mark.parametrize(
+    ("rooms", "bucket"),
+    [(None, None), (float("nan"), None), (0, None), (1, 1), (4, 4), (4.0, 4), (5, 5), (11, 5)],
+)
+def test_room_bucket(rooms, bucket):
+    assert room_bucket(rooms) == bucket
+
+
+def _with_rooms_and_dpe(*pairs: tuple[int | None, str | None]) -> pd.DataFrame:
+    return match_listings(_listings(*[{"rooms": r, "dpe": d} for r, d in pairs]))
+
+
+def _ids(frame: pd.DataFrame) -> list[str]:
+    return frame["id"].tolist()
+
+
+@pytest.mark.parametrize("empty", [None, (), []])
+def test_no_filter_keeps_everything(empty):
+    matched = _with_rooms_and_dpe((1, "A"), (None, None), (7, "G"))
+
+    assert _ids(filter_listings(matched, empty, empty)) == ["L1", "L2", "L3"]
+
+
+def test_the_rooms_filter_keeps_the_chosen_buckets_and_five_means_five_or_more():
+    matched = _with_rooms_and_dpe((2, None), (3, None), (5, None), (6, None), (11, None))
+
+    assert _ids(filter_listings(matched, rooms=[3])) == ["L2"]
+    assert _ids(filter_listings(matched, rooms=[5])) == ["L3", "L4", "L5"]
+    assert _ids(filter_listings(matched, rooms=[2, 5])) == ["L1", "L3", "L4", "L5"]
+
+
+def test_a_listing_with_no_room_count_is_left_out_only_when_rooms_are_filtered():
+    matched = _with_rooms_and_dpe((3, "C"), (None, "C"))
+
+    assert _ids(filter_listings(matched, rooms=[3])) == ["L1"]
+    assert _ids(filter_listings(matched, dpe=["C"])) == ["L1", "L2"]
+
+
+def test_the_dpe_filter_keeps_the_chosen_letters_and_leaves_out_unknown_ratings():
+    matched = _with_rooms_and_dpe((1, "A"), (1, "C"), (1, None), (1, "D"))
+
+    assert _ids(filter_listings(matched, dpe=["C", "D"])) == ["L2", "L4"]
+
+
+def test_both_filters_must_match():
+    matched = _with_rooms_and_dpe((3, "C"), (3, "E"), (2, "C"))
+
+    assert _ids(filter_listings(matched, rooms=[3], dpe=["C"])) == ["L1"]
+
+
+@pytest.mark.parametrize(("rooms", "dpe"), [([0], None), ([6], None), (None, ["H"]), (None, ["c"])])
+def test_unknown_filter_values_are_refused(rooms, dpe):
+    with pytest.raises(ValueError, match="Unknown"):
+        filter_listings(_with_rooms_and_dpe((3, "C")), rooms, dpe)
+
+
+def test_listing_stats_filters_and_accounts_for_every_listing(sqlite_engine: Engine):
+    _store(
+        sqlite_engine,
+        {"rooms": 3, "dpe": "C"},  # L1 kept
+        {"rooms": 3, "dpe": "E"},  # L2 filtered out (DPE)
+        {"rooms": None, "dpe": "C"},  # L3 filtered out (no room count)
+        {"rooms": 3, "dpe": "C", "property_type": "Immeuble"},  # L4 unmatched type
+        {"rooms": 3, "dpe": "C", "delisted_at": EARLIER},  # L5 gone
+    )
+
+    stats = listing_stats(sqlite_engine, rooms=[3], dpe=["C"])
+
+    assert (stats.live_total, stats.unmatched, stats.filtered_out) == (4, 1, 2)
+    assert stats.by_segment["live_count"].tolist() == [1]
+    unfiltered = listing_stats(sqlite_engine)
+    assert (unfiltered.unmatched, unfiltered.filtered_out) == (1, 0)
+    assert unfiltered.by_segment["live_count"].tolist() == [3]
+
+
+# --- prices_at: the price as it stood at a moment ---
+
+
+def _timestamp(text: str) -> pd.Timestamp:
+    # pandas' type hints allow NaT ("not a time") here; these are real times.
+    value = pd.Timestamp(text)
+    assert isinstance(value, pd.Timestamp)
+    return value
+
+
+MOMENT = _timestamp("2026-12-01")
+
+
+def _price_events(*rows: tuple[str, str, int]) -> pd.DataFrame:
+    """(listing_id, detected_at, old_price) rows."""
+    return pd.DataFrame(
+        {
+            "listing_id": [r[0] for r in rows],
+            "detected_at": pd.to_datetime([r[1] for r in rows]),
+            "old_price": [r[2] for r in rows],
+        }
+    )
+
+
+def test_without_a_later_change_the_price_is_the_stored_one():
+    listings = _listings({"price": 100000})
+    events = _price_events(("L1", "2026-11-25", 120000))  # before the moment
+
+    assert prices_at(listings, events, MOMENT).tolist() == [100000.0]
+
+
+def test_a_change_at_or_after_the_moment_gives_back_the_old_price():
+    listings = _listings({"price": 90000}, {"price": 80000})
+    events = _price_events(("L1", "2026-12-01", 100000), ("L2", "2026-12-10", 85000))
+
+    assert prices_at(listings, events, MOMENT).tolist() == [100000.0, 85000.0]
+
+
+def test_with_several_later_changes_the_first_one_tells_the_price():
+    listings = _listings({"price": 80000})
+    events = _price_events(("L1", "2026-12-20", 90000), ("L1", "2026-12-05", 100000))
+
+    assert prices_at(listings, events, MOMENT).tolist() == [100000.0]
+
+
+# --- summarize_listing_months: pure pandas ---
+
+
+def _seen(first: str, last: str, **row) -> dict:
+    return {
+        "first_seen_at": pd.Timestamp(first, tz="UTC"),
+        "last_seen_at": pd.Timestamp(last, tz="UTC"),
+        **row,
+    }
+
+
+def _no_price_events() -> pd.DataFrame:
+    return _price_events()
+
+
+def _months(listings: pd.DataFrame, events: pd.DataFrame | None = None, **kwargs) -> pd.DataFrame:
+    events = _no_price_events() if events is None else events
+    return summarize_listing_months(listings, events, **kwargs)
+
+
+def test_one_scrape_day_gives_one_month():
+    listings = _listings(
+        _seen("2026-11-20 21:57", "2026-11-20 21:59", **_at(2000.0)),
+        _seen("2026-11-20 21:57", "2026-11-20 21:59", **_at(4000.0)),
+        _seen("2026-11-20 21:57", "2026-11-20 21:59", surface_m2=None),
+    )
+
+    months = _months(listings)
+
+    assert list(months.columns) == MONTH_COLUMNS
+    assert len(months) == 1
+    row = months.iloc[0]
+    assert row["month_start"] == pd.Timestamp("2026-11-01")
+    assert (row["listing_count"], row["with_surface_count"]) == (3, 2)
+    assert row["median_price_per_m2"] == 3000.0
+    assert (row["q25_price_per_m2"], row["q75_price_per_m2"]) == (2500.0, 3500.0)
+
+
+def test_a_listing_counts_in_every_month_it_was_seen_and_gaps_stay():
+    listings = _listings(
+        _seen("2026-11-20", "2027-01-10"),  # L1: November, December, January
+        _seen("2027-03-05", "2027-03-06"),  # L2: March only; February is empty
+    )
+
+    months = _months(listings)
+
+    assert months["month_start"].dt.month.tolist() == [11, 12, 1, 2, 3]
+    assert months["listing_count"].tolist() == [1, 1, 1, 0, 1]
+    february = months.iloc[3]
+    assert pd.isna(february["median_price_per_m2"])
+    assert bool(february["low_sample"]) is True
+
+
+def test_month_boundaries_are_inclusive_at_the_start_and_exclusive_at_the_end():
+    """Last seen exactly at the start of December counts in December; first
+    seen exactly at the start of December does not count in November. Times
+    are given in UTC and December starts at 23:00 UTC in Paris."""
+    listings = _listings(
+        _seen("2026-11-10", "2026-11-30 23:00"),  # L1: last seen at the very start of December
+        _seen("2026-11-30 23:00", "2026-12-05"),  # L2: first seen at the very start of December
+    )
+
+    months = _months(listings)
+
+    assert months["listing_count"].tolist() == [1, 2]
+
+
+def test_months_are_paris_months_not_utc_months():
+    listings = _listings(_seen("2026-11-30 23:30", "2026-11-30 23:30"))  # 00:30 on 1 Dec in Toulon
+
+    months = _months(listings)
+
+    assert months["month_start"].tolist() == [pd.Timestamp("2026-12-01")]
+
+
+def test_each_month_uses_the_price_that_stood_at_its_end():
+    """Listed at 100,000 in November, cut to 90,000 on 3 Dec (stored price)."""
+    listings = _listings(_seen("2026-11-20", "2026-12-10", price=90000, surface_m2=Decimal("50")))
+    events = _price_events(("L1", "2026-12-03 08:00", 100000))
+
+    months = _months(listings, events)
+
+    assert months["median_price_per_m2"].tolist() == [2000.0, 1800.0]
+
+
+@pytest.mark.parametrize(("n", "expected_low"), [(29, True), (30, False)])
+def test_monthly_low_sample_switches_at_the_threshold(n: int, expected_low: bool):
+    listings = _listings(*[_seen("2026-11-20", "2026-11-20") for _ in range(n)])
+
+    assert bool(_months(listings).iloc[0]["low_sample"]) is expected_low
+    assert bool(_months(listings, min_sample=n + 1).iloc[0]["low_sample"]) is True
+
+
+def test_no_listing_gives_an_empty_month_table():
+    months = _months(_listings().iloc[0:0])
+
+    assert months.empty
+    assert list(months.columns) == MONTH_COLUMNS
+
+
+# --- listing_history: against in-memory SQLite ---
+
+
+def test_listing_history_keeps_gone_listings_for_the_months_they_were_seen(sqlite_engine: Engine):
+    _store(
+        sqlite_engine,
+        {"first_seen_at": datetime(2026, 11, 20), "last_seen_at": datetime(2026, 12, 15)},
+        {
+            "first_seen_at": datetime(2026, 11, 20),
+            "last_seen_at": datetime(2026, 11, 21),
+            "delisted_at": datetime(2026, 11, 23),
+        },
+        {"property_type": "Maison", "first_seen_at": datetime(2026, 11, 20)},  # other segment
+        {"location": "Le Revest-les-Eaux (83)"},  # other commune
+    )
+
+    months = listing_history(sqlite_engine, TOULON, "apartment")
+
+    assert months["month_start"].dt.month.tolist() == [11, 12]
+    assert months["listing_count"].tolist() == [2, 1]
+
+
+def test_listing_history_applies_the_filters_and_the_logged_price_changes(sqlite_engine: Engine):
+    _store(
+        sqlite_engine,
+        {
+            "rooms": 3,
+            "price": 90000,
+            "first_seen_at": datetime(2026, 11, 20),
+            "last_seen_at": datetime(2026, 12, 10),
+        },
+        {
+            "rooms": 2,
+            "first_seen_at": datetime(2026, 11, 20),
+            "last_seen_at": datetime(2026, 12, 10),
+        },
+    )
+    _store_drop(sqlite_engine, "L1", 100000, 90000, detected_at=datetime(2026, 12, 3))
+
+    months = listing_history(sqlite_engine, TOULON, "apartment", rooms=[3], min_sample=1)
+
+    assert months["listing_count"].tolist() == [1, 1]
+    assert months["median_price_per_m2"].tolist() == [2000.0, 1800.0]
+    assert months["low_sample"].tolist() == [False, False]
+
+
+@pytest.mark.parametrize(("commune", "segment"), [("13055", "apartment"), (TOULON, "building")])
+def test_listing_history_refuses_an_unknown_commune_or_segment(
+    sqlite_engine: Engine, commune: str, segment: str
+):
+    with pytest.raises(ValueError, match="Unknown"):
+        listing_history(sqlite_engine, commune, segment)
