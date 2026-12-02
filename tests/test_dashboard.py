@@ -28,7 +28,6 @@ UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
 # The placeholder pages. Page 1 (sold prices) is built and has its own tests in
 # test_sold_prices_page.py.
 VIEWS = [
-    ("app_pages/asking_prices.py", "Asking prices"),
     ("app_pages/asking_vs_sold.py", "Asking versus sold"),
     ("app_pages/check_price.py", "Check a price"),
     ("app_pages/opportunities.py", "Opportunities"),

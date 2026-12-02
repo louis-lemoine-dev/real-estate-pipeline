@@ -20,7 +20,7 @@ import streamlit as st
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from real_estate_pipeline.analysis.listings import listing_stats
+from real_estate_pipeline.analysis.listings import ListingStats, listing_history, listing_stats
 from real_estate_pipeline.analysis.market import (
     ComparableStats,
     comparable_stats,
@@ -41,6 +41,8 @@ DATABASE_UNREACHABLE_MESSAGE = (
 STATUS_TTL_SECONDS = 600
 # Sold data changes about twice a year, so its figures are kept for an hour.
 SOLD_TTL_SECONDS = 3600
+# Listings change at most once a day (one scrape), so ten minutes is fresh enough.
+LISTINGS_TTL_SECONDS = 600
 
 
 @dataclass(frozen=True)
@@ -153,6 +155,24 @@ def sold_comparables(
 def commune_comparison(segment: str, window_months: int, as_of: date) -> pd.DataFrame:
     """The twelve communes over the same window."""
     return compare_communes(shared_engine(), segment, window_months, as_of)
+
+
+# --- Asking prices (page 2) ------------------------------------------------------
+# Filters are tuples (hashable, so Streamlit can cache on them); empty = no filter.
+
+
+@st.cache_data(ttl=LISTINGS_TTL_SECONDS, show_spinner=False)
+def asking_stats(rooms: tuple[int, ...], dpe: tuple[str, ...]) -> ListingStats:
+    """Statistics of the live listings, per commune and type, with the filters applied."""
+    return listing_stats(shared_engine(), rooms=rooms, dpe=dpe)
+
+
+@st.cache_data(ttl=LISTINGS_TTL_SECONDS, show_spinner=False)
+def asking_history(
+    commune_code: str, segment: str, rooms: tuple[int, ...], dpe: tuple[str, ...]
+) -> pd.DataFrame:
+    """Month by month, the listings of one commune and type."""
+    return listing_history(shared_engine(), commune_code, segment, rooms=rooms, dpe=dpe)
 
 
 def read_or_stop[T](reader: Callable[..., T], *args: object) -> T:

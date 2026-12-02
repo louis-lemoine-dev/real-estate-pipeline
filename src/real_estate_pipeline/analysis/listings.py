@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -29,7 +30,7 @@ import pandas as pd
 from sqlalchemy import MetaData, Table, select
 from sqlalchemy.engine import Connection, Engine
 
-from real_estate_pipeline.analysis.market import DEFAULT_MIN_SAMPLE
+from real_estate_pipeline.analysis.market import DEFAULT_MIN_SAMPLE, SEGMENTS
 from real_estate_pipeline.common.db import run_in_transaction
 from real_estate_pipeline.paruvendu.runner import load_stored_listings
 
@@ -71,6 +72,25 @@ SUMMARY_COLUMNS = [
     "listings_with_price_drop",
     "price_drop_events",
 ]
+
+MONTH_COLUMNS = [
+    "month_start",
+    "listing_count",
+    "with_surface_count",
+    "median_price_per_m2",
+    "q25_price_per_m2",
+    "q75_price_per_m2",
+    "low_sample",
+]
+
+# Room-count filter buckets: 1 to 4 rooms, and 5 meaning "5 or more" (as DVF's
+# rooms field does). Energy ratings (DPE) run from A to G.
+ROOM_BUCKETS = (1, 2, 3, 4, 5)
+DPE_LETTERS = ("A", "B", "C", "D", "E", "F", "G")
+
+# Months are counted in Toulon's local time, not UTC: a listing seen at 00:30 on
+# 1 December in Toulon (23:30 UTC on 30 November) belongs to December.
+LOCAL_TIMEZONE = "Europe/Paris"
 
 # The department of the twelve communes. Location text always ends in "(83)".
 _DEPARTMENT = "83"
@@ -119,6 +139,52 @@ def match_listings(listings: pd.DataFrame) -> pd.DataFrame:
     return matched
 
 
+def room_bucket(rooms: Any) -> int | None:
+    """The filter bucket of a room count: 1 to 4, or 5 for "5 or more"; None if unknown."""
+    if rooms is None or pd.isna(rooms) or rooms < 1:
+        return None
+    return min(int(rooms), ROOM_BUCKETS[-1])
+
+
+def filter_listings(
+    matched: pd.DataFrame,
+    rooms: Collection[int] | None = None,
+    dpe: Collection[str] | None = None,
+) -> pd.DataFrame:
+    """Keep the listings whose room bucket is in `rooms` and whose DPE is in `dpe`.
+
+    No filter (None or empty) keeps everything. When a filter is set, a listing
+    with no room count (or no DPE) cannot be said to match it, so it is left
+    out; the caller counts and shows how many.
+
+    Raises:
+        ValueError: a room bucket or a DPE letter that does not exist.
+    """
+    keep = pd.Series(True, index=matched.index)
+    if rooms:
+        unknown = set(rooms) - set(ROOM_BUCKETS)
+        if unknown:
+            raise ValueError(f"Unknown room buckets {sorted(unknown)}. Known: {ROOM_BUCKETS}")
+        keep &= matched["rooms"].map(room_bucket).isin(sorted(rooms))
+    if dpe:
+        unknown_letters = set(dpe) - set(DPE_LETTERS)
+        if unknown_letters:
+            raise ValueError(f"Unknown DPE letters {sorted(unknown_letters)}. Known: {DPE_LETTERS}")
+        keep &= matched["dpe"].isin(sorted(dpe))
+    return matched.loc[keep]
+
+
+def _price_figures(prices: np.ndarray) -> dict[str, float | None]:
+    """Median and linear quartiles of prices per m2 (None for each when there are none)."""
+    if not len(prices):
+        return {"median_price_per_m2": None, "q25_price_per_m2": None, "q75_price_per_m2": None}
+    return {
+        "median_price_per_m2": float(np.median(prices)),
+        "q25_price_per_m2": float(np.quantile(prices, 0.25)),
+        "q75_price_per_m2": float(np.quantile(prices, 0.75)),
+    }
+
+
 def summarize_listings(
     matched: pd.DataFrame,
     events: pd.DataFrame,
@@ -151,9 +217,7 @@ def summarize_listings(
                 "segment": segment,
                 "live_count": len(group),
                 "with_surface_count": count,
-                "median_price_per_m2": float(np.median(prices)) if count else None,
-                "q25_price_per_m2": float(np.quantile(prices, 0.25)) if count else None,
-                "q75_price_per_m2": float(np.quantile(prices, 0.75)) if count else None,
+                **_price_figures(prices),
                 "low_sample": count < min_sample,
                 "listings_with_price_drop": int((events_per_listing > 0).sum()),
                 "price_drop_events": int(events_per_listing.sum()),
@@ -188,25 +252,139 @@ class ListingStats:
     live_total: int
     unmatched: int
     as_of: pd.Timestamp | None
+    filtered_out: int = 0
 
 
-def listing_stats(engine: Engine, min_sample: int = DEFAULT_MIN_SAMPLE) -> ListingStats:
+def listing_stats(
+    engine: Engine,
+    min_sample: int = DEFAULT_MIN_SAMPLE,
+    rooms: Collection[int] | None = None,
+    dpe: Collection[str] | None = None,
+) -> ListingStats:
     """The asking-price statistics of the listings stored in the database.
 
     Reads the stored listings and the logged price changes (nothing is written).
-    Listings marked gone are left out. See the module docstring for what
-    "live" does and does not mean.
+    Listings marked gone are left out. `rooms` and `dpe` filter as
+    `filter_listings` does. See the module docstring for what "live" does and
+    does not mean.
     """
     stored = load_stored_listings(engine)
     live = stored.loc[stored["delisted_at"].isna()]
-    table = summarize_listings(match_listings(live), load_price_change_events(engine), min_sample)
+    matched = match_listings(live)
+    is_matched = matched["commune_code"].notna() & matched["segment"].notna()
+    filtered = filter_listings(matched, rooms, dpe)
+    table = summarize_listings(filtered, load_price_change_events(engine), min_sample)
 
     live_total = len(live)
-    matched_count = sum(int(count) for count in table["live_count"])
+    in_table = sum(int(count) for count in table["live_count"])
     last_seen = pd.to_datetime(live["last_seen_at"], utc=True).max() if live_total else None
     return ListingStats(
         by_segment=table,
         live_total=live_total,
-        unmatched=live_total - matched_count,
+        unmatched=int((~is_matched).sum()),
         as_of=last_seen,
+        filtered_out=int(is_matched.sum()) - in_table,
+    )
+
+
+# --- Month by month (the "collecting since" charts) ---------------------------------
+
+
+def _local_times(values: Any) -> pd.Series:
+    """Timestamps as local (Paris) wall-clock times without a time zone.
+
+    Postgres returns timestamptz values with a zone; a value without a zone
+    (SQLite in the tests) is taken as UTC, which is how Postgres stores it.
+    """
+    return pd.to_datetime(values, utc=True).dt.tz_convert(LOCAL_TIMEZONE).dt.tz_localize(None)
+
+
+def prices_at(listings: pd.DataFrame, events: pd.DataFrame, moment: pd.Timestamp) -> pd.Series:
+    """Each listing's asking price as it stood just before `moment`.
+
+    The stored price is the latest one. If a price change was logged at or after
+    `moment`, the price before that moment is the old price of the first such
+    change. `events` must have detected_at in the same (local, no zone) form as
+    `moment`. Returns floats aligned on the listings' index.
+    """
+    later = events.loc[events["detected_at"] >= moment].sort_values("detected_at")
+    first_later = later.groupby("listing_id")["old_price"].first()
+    earlier_price = listings["id"].map(first_later)
+    prices = earlier_price.where(earlier_price.notna(), listings["price"]).astype("float64")
+    return cast(pd.Series, prices)
+
+
+def summarize_listing_months(
+    listings: pd.DataFrame,
+    events: pd.DataFrame,
+    min_sample: int = DEFAULT_MIN_SAMPLE,
+) -> pd.DataFrame:
+    """One row per calendar month, from the first sighting to the latest (pure pandas).
+
+    `listings` are stored listings (gone ones included: they were on the market
+    while they were seen), already narrowed to what the chart shows. A listing
+    counts in a month when it was seen at least once that month: first seen
+    before the month ended and last seen after it began. Its price is the one
+    that stood at the end of the month (see `prices_at`), divided by its surface.
+    Months are local (Paris) months. Same figures and low_sample rule as
+    `summarize_listings`. Months with no listing between the first and the last
+    are kept, with a count of 0 and no figures. No listing gives an empty frame.
+    """
+    if listings.empty:
+        return pd.DataFrame(columns=MONTH_COLUMNS)
+
+    first_seen = _local_times(listings["first_seen_at"])
+    last_seen = _local_times(listings["last_seen_at"])
+    local_events = events.assign(detected_at=_local_times(events["detected_at"]))
+    surface = listings["surface_m2"].astype("float64")
+    usable_surface = surface.where(surface > 0)
+
+    months = pd.period_range(
+        first_seen.min().to_period("M"), last_seen.max().to_period("M"), freq="M"
+    )
+    rows: list[dict[str, Any]] = []
+    for month in months:
+        start = month.start_time
+        next_start = (month + 1).start_time
+        seen = (first_seen < next_start) & (last_seen >= start)
+        price_per_m2 = prices_at(listings, local_events, next_start) / usable_surface
+        prices = price_per_m2.loc[seen].dropna().to_numpy(dtype="float64")
+        rows.append(
+            {
+                "month_start": start,
+                "listing_count": int(seen.sum()),
+                "with_surface_count": len(prices),
+                **_price_figures(prices),
+                "low_sample": len(prices) < min_sample,
+            }
+        )
+    return pd.DataFrame(rows, columns=MONTH_COLUMNS)
+
+
+def listing_history(
+    engine: Engine,
+    commune_code: str,
+    segment: str,
+    rooms: Collection[int] | None = None,
+    dpe: Collection[str] | None = None,
+    min_sample: int = DEFAULT_MIN_SAMPLE,
+) -> pd.DataFrame:
+    """Month by month, the listings of one commune and segment (read-only).
+
+    Gone listings are included for the months they were seen. `rooms` and
+    `dpe` filter as `filter_listings` does.
+
+    Raises:
+        ValueError: a commune outside the twelve, or an unknown segment.
+    """
+    if commune_code not in COMMUNE_NAMES:
+        raise ValueError(f"Unknown commune code {commune_code!r}: not one of the twelve.")
+    if segment not in SEGMENTS:
+        raise ValueError(f"Unknown segment {segment!r}. Known: {', '.join(SEGMENTS)}")
+    matched = match_listings(load_stored_listings(engine))
+    chosen = matched.loc[
+        (matched["commune_code"] == commune_code) & (matched["segment"] == segment)
+    ]
+    return summarize_listing_months(
+        filter_listings(chosen, rooms, dpe), load_price_change_events(engine), min_sample
     )

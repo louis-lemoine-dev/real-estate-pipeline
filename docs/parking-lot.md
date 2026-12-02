@@ -10,7 +10,8 @@ _Last updated: 2 December 2026. Items resolved since the 3 November version are 
 - **French/English switch** for the dashboard: later task (4.2.9); every label would be written twice.
 - **DPE filters work on listings only:** sold data has no energy rating.
 - **Low-sample stretches of the trend are not dashed yet** (page 1): they show as hollow points with a tooltip note and the low-sample badge. A dashed segment needs an extra Altair layer; add it if it reads better.
-- **Monthly listing charts need regular scraping** to fill (one point today); scheduling is Phase 7.
+- **Monthly listing charts need regular scraping** to fill (one point today); scheduling is Phase 7. **The scraper has not run since 20 Nov 2026**, so the page shows that date; a manual run (`poetry run python scripts/scrape_paruvendu.py --max-pages 5`, Louis's go) would add a second sighting.
+- **The month price after a price change is not checked on real data** (4.2.5b): no change is logged yet; tests only. Check it with the price-drop figures below once real changes exist.
 
 ### New since 4 November 2026
 - **The first-request retry budget is thin.** Hyères needed 4 of its 5 attempts in the second full load. A failed commune is recorded and can be re-run with the command the report prints, so a failure costs time, not data; consider raising the budget before scheduling (Phase 7).
