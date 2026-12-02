@@ -22,6 +22,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.engine import Engine
 
+from real_estate_pipeline.analysis import market
 from real_estate_pipeline.analysis.market import (
     COMPARISON_COLUMNS,
     DEFAULT_MIN_SAMPLE,
@@ -890,6 +891,26 @@ def test_compare_communes_shares_one_window_ending_on_the_latest_sale(sqlite_eng
     assert set(result["window_end"]) == {date(2025, 12, 31)}
     assert set(result["window_start"]) == {date(2025, 1, 1)}
     assert _by_commune(result)[TOULON]["sale_count"] == 1
+
+
+def test_compare_communes_looks_up_the_latest_sale_once_for_all_communes(
+    sqlite_engine: Engine, monkeypatch: pytest.MonkeyPatch
+):
+    """One lookup, then the same end date passed to every commune: twelve lookups
+    would give the same window today, but could differ if data changed mid-way."""
+    _store(sqlite_engine, _transaction(1))
+    calls: list[Engine] = []
+    real_latest = market.latest_sale_date
+
+    def counting_latest(engine: Engine) -> date:
+        calls.append(engine)
+        return real_latest(engine)
+
+    monkeypatch.setattr(market, "latest_sale_date", counting_latest)
+
+    compare_communes(sqlite_engine, "apartment")
+
+    assert len(calls) == 1
 
 
 def test_compare_communes_passes_window_months_as_of_and_min_sample(sqlite_engine: Engine):
