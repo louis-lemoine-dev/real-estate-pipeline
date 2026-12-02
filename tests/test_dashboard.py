@@ -25,8 +25,9 @@ TIMEOUT_SECONDS = 30
 # A local port nothing listens on: connecting fails at once, as with a paused project.
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
 
+# The placeholder pages. Page 1 (sold prices) is built and has its own tests in
+# test_sold_prices_page.py.
 VIEWS = [
-    ("app_pages/sold_prices.py", "Sold prices"),
     ("app_pages/asking_prices.py", "Asking prices"),
     ("app_pages/asking_vs_sold.py", "Asking versus sold"),
     ("app_pages/check_price.py", "Check a price"),
@@ -119,9 +120,14 @@ def test_load_status_returns_what_the_database_gives(monkeypatch: pytest.MonkeyP
 
 
 def test_app_starts_on_sold_prices_and_warns_without_database():
+    # Page 1 needs the database, so without one it says so in the main area and
+    # stops before its title; the sidebar carries the same message.
     app = run_app()
     assert not app.exception
-    assert app.title[0].value == "Sold prices"
+    assert [warning.value for warning in app.main.warning] == [
+        data_access.DATABASE_UNREACHABLE_MESSAGE
+    ]
+    assert not app.title
     assert [warning.value for warning in app.sidebar.warning] == [
         data_access.DATABASE_UNREACHABLE_MESSAGE
     ]
