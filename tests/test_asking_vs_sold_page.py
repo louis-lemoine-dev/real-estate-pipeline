@@ -325,6 +325,7 @@ def test_page_opens_on_toulon_apartments_with_the_four_cards(fake_data):
     assert any("1 Jan 2025 to 31 Dec 2025" in c for c in _captions(app))
     assert not _badges(app)
     assert any("No month has both figures yet" in c for c in _captions(app))
+    assert any("sold data ends on 31 Dec 2025" in c for c in _captions(app))
     assert any("cannot be matched" in m.value for m in app.main.markdown)
 
 
@@ -364,6 +365,7 @@ def test_a_commune_without_listings_shows_no_gap(fake_data):
     assert not app.exception
     assert _metrics(app)["Asking above sold"] == "—"
     assert _metrics(app)["Median asking price"] == "—"
+    assert _metrics(app)["Time between the data sets"] == "—"
     assert "No asking prices for Carqueiranne apartments yet, so there is no gap to show." in (
         _captions(app)
     )

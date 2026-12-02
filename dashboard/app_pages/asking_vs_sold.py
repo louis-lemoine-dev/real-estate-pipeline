@@ -62,7 +62,8 @@ sold = {
 pairs = {name: asking_vs_sold(stats, asking) for name, stats in sold.items()}
 pair = pairs[segment]
 sold_stats = sold[segment]
-gap_months = months_between(sold_stats.window_end, asking.as_of)
+# Only meaningful when this commune and type have listings to compare.
+gap_months = months_between(sold_stats.window_end, asking.as_of) if pair.asking_live else None
 
 # --- Title, subtitle and the always-visible warning --------------------------------
 st.title(f"Asking versus sold · {commune_name} {plural}")
@@ -164,7 +165,12 @@ with st.container(border=True):
     both = view.months_with_both(months)
     st.caption(
         "Navy: median sold price per month. Terracotta: median asking price per month. "
-        "Shaded: months with no data on either side (no sold data yet for 2026). "
+        + (
+            f"Shaded: months with neither a sale nor a listing (sold data ends on "
+            f"{sold_view.short_date(latest)}). "
+            if not view.empty_months(months).empty
+            else ""
+        )
         + (
             f"{both} months have both figures."
             if both
