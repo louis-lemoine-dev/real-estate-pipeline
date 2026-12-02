@@ -9,12 +9,16 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
+from typing import cast
 
 import data_access
 import pandas as pd
 import pytest
 import streamlit as st
+from sqlalchemy.engine import Engine
 from streamlit.testing.v1 import AppTest
+
+from real_estate_pipeline.analysis.listings import ListingStats
 
 APP = str(Path(__file__).resolve().parent.parent / "dashboard" / "app.py")
 TIMEOUT_SECONDS = 30
@@ -67,6 +71,23 @@ def test_status_line_names_the_sold_date_and_the_listings():
 def test_status_line_without_a_listing_date():
     status = data_access.DataStatus(date(2025, 12, 31), 0, None)
     assert data_access.status_line(status) == "Sold data up to 31 Dec 2025 · 0 live listings"
+
+
+# --- Reading the status through the analysis functions -----------------------------
+
+
+def test_read_status_takes_each_figure_from_the_analysis_functions(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # Distinct values for every field, so taking the wrong one is caught
+    # (unmatched differs from live_total, and the date is not the real one).
+    stats = ListingStats(by_segment=pd.DataFrame(), live_total=150, unmatched=7, as_of=AS_OF)
+    monkeypatch.setattr(data_access, "latest_sale_date", lambda engine: date(2026, 6, 30))
+    monkeypatch.setattr(data_access, "listing_stats", lambda engine: stats)
+    engine = cast(Engine, None)  # never used: both functions are replaced above
+    assert data_access.read_status(engine) == data_access.DataStatus(
+        latest_sale=date(2026, 6, 30), live_listings=150, listings_as_of=AS_OF
+    )
 
 
 # --- Loading the status when the database is missing or down ----------------------
