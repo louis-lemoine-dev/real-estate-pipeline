@@ -28,6 +28,9 @@ borderColor = "#E6DED2"
 showWidgetBorder = true
 dataframeHeaderBackgroundColor = "#F3EEE6"
 baseRadius = "0.75rem"
+# Figures in the cards: smaller than the 2.25rem default, so a range such as
+# "4,307 – 5,512 €" fits on one line in a quarter-width card.
+metricValueFontSize = "1.75rem"
 buttonRadius = "full"
 # Inter from Google Fonts (Google sees the visitor's address: fine for a local app).
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"

@@ -91,21 +91,21 @@ cards[0].metric(
     "Median price per m²",
     view.euros(stats.median_price_per_m2),
     border=True,
+    height="stretch",
     help="Half of the sales in the window sold above this price per m², half below.",
 )
-if stats.sale_count:
-    typical_range = f"{view.euros(stats.q25_price_per_m2)} – {view.euros(stats.q75_price_per_m2)}"
-else:
-    typical_range = "—"
 cards[1].metric(
     "Typical range (25th–75th pct)",
-    typical_range,
+    view.euro_range(stats.q25_price_per_m2, stats.q75_price_per_m2),
     border=True,
+    height="stretch",
     help="The middle half of the sales: a quarter sold below, a quarter above.",
 )
-cards[2].metric("Sales behind these figures", f"{stats.sale_count:,}", border=True)
+cards[2].metric(
+    "Sales behind these figures", f"{stats.sale_count:,}", border=True, height="stretch"
+)
 if change is None:
-    cards[3].metric("Change on the previous year", "—", border=True)
+    cards[3].metric("Change on the previous year", "—", border=True, height="stretch")
 else:
     since = (
         None
@@ -118,6 +118,7 @@ else:
         delta=since,
         delta_color="off",
         border=True,
+        height="stretch",
         help="Yearly median of the last chosen year against the year before.",
     )
 if stats.low_sample:

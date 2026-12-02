@@ -39,6 +39,13 @@ def euros(value: float | None) -> str:
     return "—" if value is None or pd.isna(value) else f"{value:,.0f} €"
 
 
+def euro_range(low: float | None, high: float | None) -> str:
+    """2123.3, 3414.6 -> "2,123 – 3,415 €": one euro sign, so it fits in a card."""
+    if low is None or high is None or pd.isna(low) or pd.isna(high):
+        return "—"
+    return f"{low:,.0f} – {high:,.0f} €"
+
+
 def short_date(value: date) -> str:
     return f"{value.day} {value:%b %Y}"
 

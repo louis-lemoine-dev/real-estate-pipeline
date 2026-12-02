@@ -104,6 +104,12 @@ def test_euros_formats_with_a_thousands_separator_and_no_decimals():
     assert view.euros(float("nan")) == "—"
 
 
+def test_euro_range_uses_one_euro_sign_so_it_fits_in_a_card():
+    assert view.euro_range(2123.2778, 3414.6046) == "2,123 – 3,415 €"
+    assert view.euro_range(None, 3414.6) == "—"
+    assert view.euro_range(2123.3, float("nan")) == "—"
+
+
 def test_key_figures_end_on_the_last_chosen_year_unless_the_data_ends_earlier():
     assert view.key_figures_end(2023, LATEST) == date(2023, 12, 31)
     assert view.key_figures_end(2025, LATEST) == LATEST
@@ -253,7 +259,7 @@ def test_page_opens_on_toulon_apartments_with_the_key_figures(fake_data):
     assert app.title[0].value == "Sold prices · Toulon apartments"
     assert _metrics(app) == {
         "Median price per m²": "2,692 €",
-        "Typical range (25th–75th pct)": "2,123 € – 3,415 €",
+        "Typical range (25th–75th pct)": "2,123 – 3,415 €",
         "Sales behind these figures": "2,582",
         "Change vs 2024": "+3.2 %",
     }
