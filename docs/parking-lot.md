@@ -10,7 +10,6 @@ _Last updated: 2 December 2026. Items resolved since the 3 November version are 
 - **French/English switch** for the dashboard: later task (4.2.9); every label would be written twice.
 - **DPE filters work on listings only:** sold data has no energy rating.
 - **Monthly listing charts need regular scraping** to fill (one point today); scheduling is Phase 7.
-- **The read-only database connector did not answer on 2 Dec 2026.** Possibly the free-tier pause after inactivity; Louis may need to restore the project before the next database step.
 
 ### New since 4 November 2026
 - **The first-request retry budget is thin.** Hyères needed 4 of its 5 attempts in the second full load. A failed commune is recorded and can be re-run with the command the report prints, so a failure costs time, not data; consider raising the budget before scheduling (Phase 7).
@@ -43,6 +42,7 @@ _Last updated: 2 December 2026. Items resolved since the 3 November version are 
 - FastAPI as a standalone learning project — kept as 3.1 on the Dev Roadmap, not part of this project.
 
 ## Resolved since 3 November 2026
+- **The database connector not answering on 2 Dec 2026:** it was the free-tier pause; Louis restored the project the same day. The dashboard now shows a plain message when this happens (4.2.4).
 - **Roadmap rows for the first scrape and the listing statistics:** created in Notion on 20 Nov 2026 as 4.0 (Listings data), 4.0.1 and 4.0.2, with Status and Scope filled at Louis's request; the 4.0.1 write-up is on its page.
 - **The 49 rows whose primary commune is outside the twelve:** kept in the table but never returned, because the market queries accept only the twelve known communes (PR #38, 20 Nov 2026).
 - **Notion fields for step 3.5:** Status, Done and Scope are all set (checked 20 Nov 2026, PR #37).

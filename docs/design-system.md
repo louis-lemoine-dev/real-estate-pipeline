@@ -8,7 +8,7 @@ Three layers: **tokens** (raw decisions: colours, fonts, shapes), **components**
 ## What Streamlit allows (checked in the official docs, 22 Nov 2026)
 - **Settable in `.streamlit/config.toml`:** accent, background and text colours, a palette of named colours, fonts (Google Fonts or own font files), corner radius, borders, heading sizes, and the **colour sequences of charts** (`chartCategoricalColors` and two others). Light and dark themes can be defined separately.
 - **Not settable:** the page layout (sidebar, columns, containers), the look of the widgets themselves, and, as far as the pages read show, chart axes, grid lines and backgrounds (styled in the chart code). Anything finer needs injected CSS, which is fragile and kept to a minimum.
-- **Not yet verified by running it:** the config reference page came back truncated, and Streamlit is not installed yet. Exact option names are confirmed when the theme is first run in 4.2.4.
+- **Verified by running it (4.2.4, 2 Dec 2026):** every option used in `.streamlit/config.toml` exists in Streamlit 1.67 (`streamlit config show`), the app starts with no warning, and Louis confirmed the look in his browser. The sidebar gets its own colours in `[theme.sidebar]`.
 - coss ui and shadcn are React libraries and cannot be used in Streamlit; only their restrained, neutral look is borrowed.
 
 ## Tokens (light theme only in V1)
@@ -44,4 +44,4 @@ During the design (4.2.3) Louis found the first screens "too white, hospital vib
 
 ## Open for later
 - A dark theme is not part of V1.
-- Exact Streamlit option names and the chart axis styling are settled when the theme is first run (4.2.4) and in the chart code (4.2.5).
+- The chart axis styling is settled in the chart code (4.2.5). Streamlit's blue `st.info` box is not in the palette: the placeholders that use it disappear in 4.2.5.
