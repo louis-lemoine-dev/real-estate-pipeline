@@ -19,6 +19,7 @@ import pandas as pd
 import streamlit as st
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
+from ui import sidebar_footer_html
 
 from real_estate_pipeline.analysis.listings import ListingStats, listing_history, listing_stats
 from real_estate_pipeline.analysis.market import (
@@ -65,18 +66,6 @@ def read_status(engine: Engine) -> DataStatus:
     )
 
 
-def _short_date(value: date) -> str:
-    return f"{value.day} {value:%b %Y}"
-
-
-def status_line(status: DataStatus) -> str:
-    """One line for the sidebar, e.g. "Sold data up to 31 Dec 2025 · 143 live listings"."""
-    listings = f"{status.live_listings} live listings"
-    if status.listings_as_of is not None:
-        listings += f" (as of {_short_date(status.listings_as_of)})"
-    return f"Sold data up to {_short_date(status.latest_sale)} · {listings}"
-
-
 @st.cache_resource(show_spinner=False)
 def shared_engine() -> Engine:
     """One engine for the whole app, built by the pipeline's own get_engine()."""
@@ -108,13 +97,16 @@ def load_status() -> DataStatus | None:
         return None
 
 
-def show_data_status() -> None:
-    """Show the data status in the sidebar, or a plain message if the database is down."""
-    status = load_status()
+def show_data_status(status: DataStatus | None) -> None:
+    """In the sidebar: where the data comes from, as at the foot of the design's sidebar,
+    or a plain message when the database cannot be reached (status None)."""
     if status is None:
         st.sidebar.warning(DATABASE_UNREACHABLE_MESSAGE, icon=":material/cloud_off:")
     else:
-        st.sidebar.caption(status_line(status))
+        st.sidebar.markdown(
+            sidebar_footer_html(status.latest_sale, status.listings_as_of),
+            unsafe_allow_html=True,
+        )
 
 
 # --- Sold prices (page 1) --------------------------------------------------------

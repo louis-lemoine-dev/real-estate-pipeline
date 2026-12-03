@@ -17,6 +17,7 @@ import pytest
 import streamlit as st
 from sqlalchemy.engine import Engine
 from streamlit.testing.v1 import AppTest
+from ui import sidebar_footer_html
 
 from real_estate_pipeline.analysis.listings import ListingStats
 
@@ -65,21 +66,7 @@ def run_app() -> AppTest:
     return AppTest.from_file(APP, default_timeout=TIMEOUT_SECONDS).run()
 
 
-# --- The status line -------------------------------------------------------------
-
-
-def test_status_line_names_the_sold_date_and_the_listings():
-    assert data_access.status_line(STATUS) == (
-        "Sold data up to 31 Dec 2025 · 143 live listings (as of 20 Nov 2026)"
-    )
-
-
-def test_status_line_without_a_listing_date():
-    status = data_access.DataStatus(date(2025, 12, 31), 0, None)
-    assert data_access.status_line(status) == "Sold data up to 31 Dec 2025 · 0 live listings"
-
-
-# --- Reading the status through the analysis functions -----------------------------
+# --- The data status -------------------------------------------------------------
 
 
 def test_read_status_takes_each_figure_from_the_analysis_functions(
@@ -140,13 +127,16 @@ def test_app_warns_when_the_database_is_unreachable(monkeypatch: pytest.MonkeyPa
     ]
 
 
-def test_app_shows_the_status_line_when_the_database_answers(monkeypatch: pytest.MonkeyPatch):
+def test_app_shows_the_data_sources_when_the_database_answers(monkeypatch: pytest.MonkeyPatch):
+    # A placeholder page: it reads nothing, so it runs to the end and the footer
+    # comes after it, at the foot of the sidebar.
     monkeypatch.setenv("DATABASE_URL", UNREACHABLE_URL)
     monkeypatch.setattr(data_access, "read_status", lambda engine: STATUS)
     app = run_app()
+    app.switch_page("app_pages/check_price.py").run()
     assert not app.exception
     assert not app.sidebar.warning
-    assert [caption.value for caption in app.sidebar.caption] == [data_access.status_line(STATUS)]
+    assert app.sidebar.markdown[-1].value == sidebar_footer_html(STATUS.latest_sale, AS_OF)
 
 
 @pytest.mark.parametrize(("view", "title"), VIEWS)

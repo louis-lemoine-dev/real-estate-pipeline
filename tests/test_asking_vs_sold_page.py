@@ -7,7 +7,9 @@ built through the real analysis functions, so no test touches a database.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -20,7 +22,8 @@ import pytest
 import streamlit as st
 from sqlalchemy.exc import OperationalError
 from streamlit.testing.v1 import AppTest
-from theme import BORDER, NAVY, TERRACOTTA
+from theme import GREY_BAR, NAVY, TERRACOTTA
+from ui import BEIGE
 
 from real_estate_pipeline.analysis.comparison import (
     AskingVsSold,
@@ -120,8 +123,8 @@ def _pair(
 def test_gap_and_months_labels():
     assert view.gap_label(_pair()) == "+20.0 %"
     assert view.gap_label(_pair(commune=CARQUEIRANNE)) == "—"
-    assert view.months_label(11) == "11 months"
-    assert view.months_label(1) == "1 month"
+    assert view.months_label(11) == "≈ 11 months"
+    assert view.months_label(1) == "≈ 1 month"
     assert view.months_label(None) == "—"
 
 
@@ -131,60 +134,118 @@ def test_low_sample_text_names_both_counts():
     assert view.low_sample_text(revest) == "Low sample (1 sale, 1 listing)"
 
 
-def test_type_table_has_one_row_per_type_with_a_note_for_each_case():
-    no_surface = _listings({"surface_m2": None})
-    pairs = [
-        _pair(),  # both sides, enough of each
-        _pair(sold_count=10),  # low sample
-        _pair(commune=CARQUEIRANNE),  # no listing
-        _pair(sold_count=0),  # no sale in the window
-        _pair(listings=no_surface),  # listings with no surface
-    ]
-
-    table = view.type_table(pairs)
-
-    assert list(table.columns) == [
-        "Type",
-        "Sold €/m²",
-        "Asking €/m²",
-        "Asking above sold",
-        "Sales",
-        "Listings",
-        "Note",
-    ]
-    first = table.iloc[0]
-    assert (first["Sold €/m²"], first["Asking €/m²"], first["Asking above sold"]) == (
-        "2,500 €",
-        "3,000 €",
-        "+20.0 %",
-    )
-    assert table["Note"].tolist() == [
-        "",
-        "Low sample",
-        "No asking prices yet",
-        "No sale in the window",
-        "No surface on the listings",
-    ]
+@pytest.mark.parametrize(
+    ("start", "end", "text"),
+    [
+        (date(2025, 1, 1), LATEST, "2025"),
+        (date(2024, 1, 1), LATEST, "2024 – 2025"),
+        (date(2025, 7, 1), LATEST, "Jul – Dec 2025"),
+        (date(2024, 7, 1), date(2025, 6, 30), "Jul 2024 – Jun 2025"),
+    ],
+)
+def test_window_period(start: date, end: date, text: str):
+    assert view.window_period(start, end) == text
 
 
-def test_dot_frame_leaves_out_missing_medians():
-    frame = view.dot_frame([_pair(), _pair(commune=CARQUEIRANNE, segment="house")])
-
-    assert list(zip(frame["type"], frame["side"], frame["median"], strict=True)) == [
-        ("Apartment", "Sold", 2500.0),
-        ("Apartment", "Asking", 3000.0),
-        ("House", "Sold", 2500.0),
-    ]
+def test_window_label_names_the_years_of_the_window():
+    assert view.window_label(12, LATEST) == "Last 12 months (2025)"
+    assert view.window_label(24, LATEST) == "Last 24 months (2024 – 2025)"
+    assert view.window_label(6, LATEST) == "Last 6 months (Jul – Dec 2025)"
 
 
-def test_dot_chart_draws_sold_as_navy_circles_and_asking_as_terracotta_squares():
-    link, sold, asking = view.dot_chart([_pair()]).to_dict()["layer"]
+def test_card_sub_lines():
+    pair = _pair(sold_count=2582)
+    assert view.sold_sub(pair, date(2025, 1, 1), LATEST) == "2,582 sales · 2025"
+    assert view.asking_sub(pair, AS_OF) == "35 listings · 20 Nov 2026"
+    assert view.asking_sub(_pair(commune=CARQUEIRANNE), AS_OF) == "No listings yet"
+    assert view.asking_sub(pair, None) == "No listings yet"
 
-    assert link["mark"]["color"] == BORDER
-    assert (sold["mark"]["type"], sold["mark"]["color"]) == ("circle", NAVY)
-    assert sold["transform"] == [{"filter": "datum.side == 'Sold'"}]
-    assert (asking["mark"]["type"], asking["mark"]["color"]) == ("square", TERRACOTTA)
-    assert asking["transform"] == [{"filter": "datum.side == 'Asking'"}]
+
+def test_counts_text_flags_a_thin_side_only_when_there_is_a_gap():
+    assert view.counts_text(_pair()) == "40 sales · 35 listings"
+    assert view.counts_text(_pair(sold_count=10)) == "10 sales · 35 listings · low sample"
+    assert view.counts_text(_pair(commune=CARQUEIRANNE)) == "40 sales · no listings"
+
+
+def _with(**changes: Any) -> AskingVsSold:
+    return replace(_pair(), **changes)
+
+
+def test_shared_scale_is_the_smallest_round_axis_that_holds_every_median():
+    pairs = [_with(sold_median=2692.0, asking_median=3102.0), _with(asking_median=4195.0)]
+    scale = view.shared_scale(pairs)
+    assert scale is not None
+    assert scale.ticks == [2500.0, 3000.0, 3500.0, 4000.0, 4500.0]
+
+
+def test_shared_scale_keeps_a_median_off_the_right_edge():
+    scale = view.shared_scale([_with(sold_median=2500.0, asking_median=3000.0)])
+    assert scale is not None
+    assert scale.ticks[0] <= 2500.0 and scale.ticks[-1] > 3000.0
+
+
+def test_shared_scale_without_any_median():
+    empty = _with(sold_median=None, asking_median=None)
+    assert view.shared_scale([empty]) is None
+
+
+def test_scale_positions_run_from_the_left_margin_to_the_right_margin():
+    scale = view.Scale(2000.0, 4000.0)
+    assert scale.x(2000.0) == 30.0
+    assert scale.x(4000.0) == 590.0
+    assert scale.x(3000.0) == 310.0
+
+
+def test_dot_svg_draws_sold_as_a_navy_circle_and_asking_as_a_terracotta_square():
+    scale = view.Scale(2000.0, 4000.0)
+    svg = view.dot_svg(_with(sold_median=2500.0, asking_median=3500.0), scale, "Toulon flats")
+
+    assert f'<circle cx="170.0" cy="22" r="8" fill="{NAVY}"/>' in svg
+    assert f'<rect x="442.5" y="14.5" width="15" height="15" rx="2" fill="{TERRACOTTA}"/>' in svg
+    assert f'<line x1="170.0" x2="450.0" y1="22" y2="22" stroke="{GREY_BAR}"' in svg
+    assert f'fill="{NAVY}">2,500</text>' in svg and f'fill="{TERRACOTTA}">3,500</text>' in svg
+    assert 'aria-label="Toulon flats: sold median 2,500, asking median 3,500 euros' in svg
+
+
+def test_dot_svg_leaves_out_a_missing_side_and_the_link():
+    scale = view.Scale(2000.0, 4000.0)
+    svg = view.dot_svg(_with(asking_median=None), scale, "Toulon flats")
+
+    assert "<circle" in svg
+    assert "<rect" not in svg
+    assert "stroke-linecap" not in svg  # no link line
+    assert "no asking median" in svg
+
+
+def test_close_markers_get_their_labels_pushed_apart():
+    scale = view.Scale(2000.0, 4000.0)
+    svg = view.dot_svg(_with(sold_median=3000.0, asking_median=3050.0), scale, "x")
+    assert 'text-anchor="end" fill="' + NAVY in svg
+    assert 'text-anchor="start" fill="' + TERRACOTTA in svg
+
+
+def test_type_panel_has_a_row_per_type_with_a_gap_pill_or_no_data():
+    house = _pair(commune=CARQUEIRANNE, segment="house")  # no listing
+    panel = view.type_panel_html([_pair(), house], "Toulon")
+
+    assert "Median price per m², sold and asking" in panel
+    assert "Sold (DVF)" in panel and "Asking (listings)" in panel
+    assert '<div style="font-weight:600">Apartment</div>' in panel
+    assert '<span class="tm-gap">+20.0 %</span>' in panel
+    assert '<span class="tm-gap tm-muted-gap">No data</span>' in panel
+    assert panel.count("<svg viewBox") == 3  # the axis and two rows
+
+
+def test_type_panel_without_any_median_says_so():
+    empty = _with(sold_median=None, asking_median=None, gap_pct=None)
+    assert "No sold or asking median for Toulon yet." in view.type_panel_html([empty], "Toulon")
+
+
+def test_the_note_never_calls_the_gap_a_margin_it_can_take():
+    text = view.note_text(LATEST, AS_OF)
+    assert "**not a negotiation margin**" in text
+    assert "sold data ends on 31 Dec 2025, the listings are from 20 Nov 2026" in text
+    assert "(sold data ends" not in view.note_text(LATEST, None)
 
 
 def _sold_months(*pairs: tuple[date, float]) -> pd.DataFrame:
@@ -231,20 +292,38 @@ def test_has_any_month_and_months_with_both():
     assert view.months_with_both(both) == 1
 
 
+def test_delay_zone_is_the_empty_stretch_after_the_last_sold_month():
+    start, end = view.delay_zone(_months()) or (None, None)
+    assert (f"{start:%Y-%m}", f"{end:%Y-%m}") == ("2026-01", "2026-02")
+    assert view.delay_text(_timestamp("2026-01-01", tz=None)) == "No sold data yet for 2026"
+    assert view.delay_text(_timestamp("2026-03-01", tz=None)) == "No sold data yet from Mar 2026"
+
+
+def test_no_delay_zone_when_asking_follows_the_sold_months_at_once():
+    both = monthly_asking_vs_sold(_sold_months((date(2026, 11, 5), 2500.0)), _asking_months())
+    assert view.delay_zone(both) is None
+
+
+def test_monthly_caption():
+    assert view.monthly_caption(_months()).endswith(
+        "None does yet: the first should come when DVF covers February 2026."
+    )
+    both = monthly_asking_vs_sold(_sold_months((date(2026, 11, 5), 2500.0)), _asking_months())
+    assert view.monthly_caption(both).endswith("1 month does so far.")
+
+
 def test_monthly_chart_layers_and_colours():
-    shaded, sold_line, sold_points, asking_points = view.monthly_chart(_months()).to_dict()["layer"]
+    layers = view.monthly_chart(_months()).to_dict()["layer"]
+    shaded, title, detail, sold_line, sold_points, asking_points, labels = layers
 
-    assert (shaded["mark"]["type"], shaded["mark"]["color"]) == ("rect", BORDER)
-    assert shaded["encoding"]["x2"]["field"] == "month_end"
+    assert (shaded["mark"]["type"], shaded["mark"]["color"]) == ("rect", BEIGE)
+    assert shaded["encoding"]["x2"]["field"] == "end"
+    assert title["encoding"]["text"] == {"value": "No sold data yet for 2026"}
+    assert detail["encoding"]["text"] == {"value": view.DVF_DELAY}
     assert (sold_line["mark"]["type"], sold_line["mark"]["color"]) == ("line", NAVY)
-    assert (sold_points["mark"]["type"], sold_points["mark"]["color"]) == ("circle", NAVY)
+    assert (sold_points["mark"]["shape"], sold_points["mark"]["color"]) == ("circle", NAVY)
     assert (asking_points["mark"]["type"], asking_points["mark"]["color"]) == ("square", TERRACOTTA)
-
-
-def test_the_margin_panel_never_calls_the_gap_a_margin_it_can_take():
-    text = " ".join(view.NOT_A_MARGIN)
-    assert "cannot be matched" in text
-    assert "December 2025" in text and "November 2026" in text
+    assert (labels["mark"]["type"], labels["mark"]["color"]) == ("text", TERRACOTTA)
 
 
 # --- The page ----------------------------------------------------------------------
@@ -298,8 +377,25 @@ def run_page() -> AppTest:
     return app
 
 
-def _metrics(app: AppTest) -> dict[str, str]:
-    return {metric.label: metric.value for metric in app.metric}
+CARD = re.compile(
+    r'<div class="tm-lbl">(.*?)</div><div class="tm-val"(?: style="color:(#\w+)")?>(.*?)</div>'
+    r'(?:<div class="tm-sub">(.*?)</div>)?'
+)
+
+
+def _cards(app: AppTest) -> dict[str, tuple[str, str | None, str | None]]:
+    """Label -> (value, colour, sub-line) for each key-figure card."""
+    cards = {}
+    for item in app.main.markdown:
+        match = CARD.search(item.value)
+        if match:
+            label, color, value, sub = match.groups()
+            cards[label] = (value, color, sub)
+    return cards
+
+
+def _texts(app: AppTest) -> str:
+    return " ".join(item.value for item in app.main.markdown)
 
 
 def _captions(app: AppTest) -> list[str]:
@@ -307,37 +403,43 @@ def _captions(app: AppTest) -> list[str]:
 
 
 def _badges(app: AppTest) -> list[str]:
-    return [item.value for item in app.main.markdown if "Low sample" in item.value]
+    # st.badge reaches the tester as markdown; the capital L sets it apart from the
+    # "low sample" in the per-type rows.
+    return [item.value for item in app.main.markdown if "Low sample (" in item.value]
 
 
 def test_page_opens_on_toulon_apartments_with_the_four_cards(fake_data):
     app = run_page()
 
     assert not app.exception
-    assert app.title[0].value == "Asking versus sold · Toulon apartments"
-    assert _metrics(app) == {
-        "Asking above sold": "+20.0 %",
-        "Median asking price": "3,000 €",
-        "Median sold price": "2,500 €",
-        "Time between the data sets": "11 months",
+    assert app.title[0].value == "Asking versus sold · Toulon"
+    assert _cards(app) == {
+        "Asking above sold": ("+20.0 %", None, "Toulon apartments"),
+        "Sold median per m²": ("2,500 €", NAVY, "2,582 sales · 2025"),
+        "Asking median per m²": ("3,000 €", TERRACOTTA, "35 listings · 20 Nov 2026"),
+        "Time between the two": ("≈ 11 months", None, "Sold data ends Dec 2025"),
     }
-    assert any("drop out of view without being sold" in w.value for w in app.main.warning)
-    assert any("1 Jan 2025 to 31 Dec 2025" in c for c in _captions(app))
+    assert [w.value for w in app.main.warning] == [view.BANNER_TEXT]
     assert not _badges(app)
-    assert any("No month has both figures yet" in c for c in _captions(app))
-    assert any("sold data ends on 31 Dec 2025" in c for c in _captions(app))
-    assert any("cannot be matched" in m.value for m in app.main.markdown)
+    texts = _texts(app)
+    assert "Median price per m², sold and asking" in texts
+    assert '<span class="tm-gap">+20.0 %</span>' in texts
+    assert "None does yet: the first should come when DVF covers November 2026." in texts
+    assert "**not a negotiation margin**" in texts
+    assert "sold data ends on 31 Dec 2025" in texts
 
 
 def test_both_types_are_read_and_the_readers_get_the_filters(fake_data):
     app = run_page()
     app.selectbox(key="cmp_commune").set_value(LE_REVEST)
-    app.button_group(key="cmp_segment").set_value("house")
-    app.button_group(key="cmp_window").set_value(24)
+    app.selectbox(key="cmp_segment").set_value("house")
+    app.selectbox(key="cmp_window").set_value(24)
     app.run()
 
     assert not app.exception
-    assert app.title[0].value == "Asking versus sold · Le Revest-les-Eaux houses"
+    assert app.title[0].value == "Asking versus sold · Le Revest-les-Eaux"
+    assert _cards(app)["Asking above sold"][2] == "Le Revest-les-Eaux houses"
+    assert _cards(app)["Sold median per m²"][2] == "12 sales · 2024 – 2025"
     assert fake_data["comparables"][-2:] == [
         (LE_REVEST, "apartment", 24, LATEST),
         (LE_REVEST, "house", 24, LATEST),
@@ -350,11 +452,11 @@ def test_both_types_are_read_and_the_readers_get_the_filters(fake_data):
 def test_a_thin_side_shows_the_low_sample_badge(fake_data):
     app = run_page()
     app.selectbox(key="cmp_commune").set_value(LE_REVEST)
-    app.button_group(key="cmp_segment").set_value("house")
+    app.selectbox(key="cmp_segment").set_value("house")
     app.run()
 
-    assert _badges(app) and "Low sample (12 sales, 1 listing)" in _badges(app)[0]
-    assert _metrics(app)["Asking above sold"] == "+92.0 %"  # 4,800 against 2,500
+    assert len(_badges(app)) == 1 and "Low sample (12 sales, 1 listing)" in _badges(app)[0]
+    assert _cards(app)["Asking above sold"][0] == "+92.0 %"  # 4,800 against 2,500
 
 
 def test_a_commune_without_listings_shows_no_gap(fake_data):
@@ -363,9 +465,10 @@ def test_a_commune_without_listings_shows_no_gap(fake_data):
     app.run()
 
     assert not app.exception
-    assert _metrics(app)["Asking above sold"] == "—"
-    assert _metrics(app)["Median asking price"] == "—"
-    assert _metrics(app)["Time between the data sets"] == "—"
+    assert _cards(app)["Asking above sold"][0] == "—"
+    assert _cards(app)["Asking median per m²"][:3:2] == ("—", "No listings yet")
+    assert _cards(app)["Time between the two"][0] == "—"
+    assert '<span class="tm-gap tm-muted-gap">No data</span>' in _texts(app)
     assert "No asking prices for Carqueiranne apartments yet, so there is no gap to show." in (
         _captions(app)
     )

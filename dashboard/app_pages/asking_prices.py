@@ -79,7 +79,7 @@ shown: list[view.SegmentFigures] = []
 cards = st.columns(len(sold_view.SEGMENT_LABELS))
 for column, (name, plural) in zip(cards, sold_view.SEGMENT_PLURALS.items(), strict=True):
     figures = view.segment_figures(stats, commune, name)
-    with column.container(border=True, height="stretch"):
+    with column.container(key=f"panel-{name}", height="stretch"):
         st.markdown(f"**{plural.capitalize()}**")
         if figures is None:
             st.caption(f"No live {plural} listed in {commune_name} yet.")
@@ -122,7 +122,7 @@ else:
         "per month, filling as the scraper runs."
     )
 left, right = st.columns(2)
-with left.container(border=True):
+with left.container(key="panel-count-months"):
     st.subheader(f"Live {plural}, by month")
     if not history.empty:
         st.altair_chart(
@@ -130,7 +130,7 @@ with left.container(border=True):
             alt=f"Number of {plural} listings seen in {commune_name} each month.",
         )
     st.caption(collecting + " A listing counts in every month it was seen.")
-with right.container(border=True):
+with right.container(key="panel-median-months"):
     st.subheader("Median asking price per m², by month")
     if view.has_median(history):
         st.altair_chart(
@@ -147,10 +147,10 @@ with right.container(border=True):
 
 # --- Price drops and what is not counted -------------------------------------------
 left, right = st.columns(2)
-with left.container(border=True, height="stretch"):
+with left.container(key="panel-drops", height="stretch"):
     st.subheader("Price drops")
     st.markdown(view.price_drop_text(shown))
     st.caption("A drop is a lower price seen on a later run. Rises are not counted.")
-with right.container(border=True, height="stretch"):
+with right.container(key="panel-not-counted", height="stretch"):
     st.subheader("What is not counted")
     st.markdown("\n".join(f"- {line}" for line in view.not_counted_lines(stats, shown)))

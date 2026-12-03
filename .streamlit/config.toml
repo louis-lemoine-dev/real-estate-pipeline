@@ -32,6 +32,13 @@ baseRadius = "0.75rem"
 # "4,307 – 5,512 €" fits on one line in a quarter-width card.
 metricValueFontSize = "1.75rem"
 buttonRadius = "full"
+# Headings as in the design: page title 32px bold, panel titles (st.subheader,
+# an h3) 17px semi-bold. Order: h1, h2, h3.
+headingFontSizes = ["2rem", "1.25rem", "1.0625rem"]
+headingFontWeights = [700, 600, 600]
+# Warnings (banner, low-sample chip) in the design's amber: pale fill, dark text.
+yellowBackgroundColor = "#FFF4D6"
+yellowTextColor = "#3D2E00"
 # Inter from Google Fonts (Google sees the visitor's address: fine for a local app).
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
 # Chart series in order: navy (sold), then terracotta (asking).

@@ -133,7 +133,7 @@ if stats.low_sample:
 # --- Trend and sales per period --------------------------------------------------
 period_word = "year" if period == "year" else "quarter"
 left, right = st.columns([2.2, 1])
-with left.container(border=True):
+with left.container(key="panel-trend"):
     st.subheader(f"Median price per m², by {period_word}")
     if bool(trend["median_price_per_m2"].notna().any()):
         st.altair_chart(
@@ -147,7 +147,7 @@ with left.container(border=True):
         "Line: median. Band: middle half of the sales (25th to 75th percentile). "
         "Hollow points: fewer than 30 sales. A gap means a period with no sale."
     )
-with right.container(border=True):
+with right.container(key="panel-table"):
     st.subheader(f"Sales per {period_word}")
     st.dataframe(
         view.trend_table(trend, period),
@@ -162,7 +162,7 @@ with right.container(border=True):
 
 # --- The twelve communes ---------------------------------------------------------
 comparison = data_access.read_or_stop(data_access.commune_comparison, segment, window, window_end)
-with st.container(border=True):
+with st.container(key="panel-communes"):
     st.subheader(f"The twelve communes · {plural} · median € per m²")
     st.caption(
         f"{view.short_date(stats.window_start)} to {view.short_date(stats.window_end)}, the "
