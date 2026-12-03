@@ -15,7 +15,7 @@ from html import escape
 import altair as alt
 import pandas as pd
 from asking_view import listings_word
-from sold_view import SEGMENT_LABELS, percent, short_date
+from sold_view import SEGMENT_LABELS, percent, short_date, window_period
 from theme import GREY_BAR, MUTED, NAVY, TERRACOTTA
 from ui import AXIS_STYLE, BEIGE, GRID, WHITE, gap_pill_html
 
@@ -49,14 +49,6 @@ def months_label(months: int | None) -> str:
 
 def sales_word(count: int) -> str:
     return "1 sale" if count == 1 else f"{count:,} sales"
-
-
-def window_period(start: date, end: date) -> str:
-    """ "2025" for a calendar year, else "Jul – Dec 2025" or "Jan 2024 – Dec 2025"."""
-    if start == date(start.year, 1, 1) and end == date(end.year, 12, 31):
-        return str(start.year) if start.year == end.year else f"{start.year} – {end.year}"
-    first = f"{start:%b}" if start.year == end.year else f"{start:%b %Y}"
-    return f"{first} – {end:%b %Y}"
 
 
 def window_label(months: int, latest_sale: date) -> str:

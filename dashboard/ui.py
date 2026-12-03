@@ -147,6 +147,61 @@ GLOBAL_CSS = f"""
 [data-testid="stSidebarNav"] [data-testid="stSidebarNavLink"][aria-current="page"] span {{
   font-weight: 600;
 }}
+/* Small amber tag (low sample), as in the design. */
+.tm-chip {{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #FFF4D6;
+  color: #3D2E00;
+  border: 1px solid {AMBER_BORDER};
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}}
+/* Plain table, as in the design: muted small headers, faint row lines. */
+.tm-table-scroll {{ max-height: 460px; overflow-y: auto; }}
+.tm-table {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
+/* Streamlit's markdown draws a box around every cell: keep only the row lines. */
+[data-testid="stMarkdownContainer"] .tm-table th,
+[data-testid="stMarkdownContainer"] .tm-table td {{
+  border: none;
+  background: transparent;
+}}
+[data-testid="stMarkdownContainer"] .tm-table th {{
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: {MUTED};
+  padding: 0 8px 8px;
+  border-bottom: 1px solid {BORDER};
+}}
+[data-testid="stMarkdownContainer"] .tm-table td {{
+  padding: 9px 8px;
+  border-bottom: 1px solid {GRID};
+}}
+[data-testid="stMarkdownContainer"] .tm-table .tm-num {{ text-align: right; }}
+/* Key-figure cards in a row all take the height of the tallest, as designed. */
+[data-testid="stHorizontalBlock"]:has(.tm-card) {{ align-items: stretch; }}
+[data-testid="stColumn"]:has(.tm-card) [data-testid="stVerticalBlock"],
+[data-testid="stElementContainer"]:has(.tm-card),
+[data-testid="stElementContainer"]:has(.tm-card) [data-testid="stMarkdown"],
+[data-testid="stElementContainer"]:has(.tm-card) [data-testid="stMarkdown"] > div,
+[data-testid="stElementContainer"]:has(.tm-card) [data-testid="stMarkdownContainer"] {{
+  height: 100%;
+}}
+/* Sidebar: 14px controls, and the data sources pinned to the bottom, as designed. */
+[data-testid="stSidebar"] [data-baseweb="select"] * {{ font-size: 14px; }}
+[data-testid="stSidebar"] {{ min-width: 330px !important; max-width: 330px !important; }}
+[data-testid="stSidebarContent"] {{ display: flex; flex-direction: column; }}
+[data-testid="stSidebarUserContent"] {{ flex: 1; display: flex; flex-direction: column; }}
+[data-testid="stSidebarUserContent"] > div {{ flex: 1; display: flex; flex-direction: column; }}
+[data-testid="stSidebarUserContent"] > div > [data-testid="stVerticalBlock"] {{ flex: 1; }}
+[data-testid="stSidebarUserContent"] [data-testid="stElementContainer"]:has(.tm-footer) {{
+  margin-top: auto;
+}}
 .tm-footer {{ font-size: 12px; line-height: 1.6; color: {MUTED}; }}
 </style>
 """
@@ -217,9 +272,15 @@ def page_header(title: str, subtitle: str) -> None:
     html(f'<div class="tm-subtitle">{escape(subtitle)}</div>')
 
 
-def card_html(label: str, value: str, sub: str = "", color: str | None = None) -> str:
-    """A key-figure card: small muted label, big value (optionally coloured), muted sub-line."""
-    style = f' style="color:{color}"' if color else ""
+def card_html(
+    label: str, value: str, sub: str = "", color: str | None = None, small: bool = False
+) -> str:
+    """A key-figure card: small muted label, big value (optionally coloured, or smaller
+    for a long value such as a range), muted sub-line."""
+    styles = ([f"color:{color}"] if color else []) + (
+        ["font-size:24px", "padding-top:6px"] if small else []
+    )
+    style = f' style="{";".join(styles)}"' if styles else ""
     sub_line = f'<div class="tm-sub">{escape(sub)}</div>' if sub else ""
     return (
         f'<div class="tm-card"><div class="tm-lbl">{escape(label)}</div>'
