@@ -21,6 +21,7 @@ import pytest
 import streamlit as st
 from sqlalchemy.exc import OperationalError
 from streamlit.testing.v1 import AppTest
+from streamlit.testing.v1.element_tree import Html
 from theme import AMBER, TERRACOTTA
 
 from real_estate_pipeline.analysis.listings import (
@@ -31,6 +32,15 @@ from real_estate_pipeline.analysis.listings import (
 )
 
 APP = str(Path(__file__).resolve().parent.parent / "dashboard" / "app.py")
+
+
+def _html(node: Any) -> list[str]:
+    """The HTML pieces under a part of the app: st.html blocks, then markdown blocks
+    (ui.html writes through markdown, which keeps SVG drawings)."""
+    blocks = [item.value for item in node.get("html") if isinstance(item, Html)]
+    return blocks + [item.value for item in node.markdown]
+
+
 PAGE = "app_pages/asking_prices.py"
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
 TOULON = "83137"
@@ -381,7 +391,8 @@ def run_page() -> AppTest:
 
 
 def _markdown(app: AppTest) -> list[str]:
-    return [item.value for item in app.main.markdown]
+    """Markdown and HTML blocks of the main area."""
+    return [item.value for item in app.main.markdown] + _html(app.main)
 
 
 def _captions(app: AppTest) -> list[str]:

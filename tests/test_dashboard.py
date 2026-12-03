@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import data_access
 import pandas as pd
@@ -17,11 +17,21 @@ import pytest
 import streamlit as st
 from sqlalchemy.engine import Engine
 from streamlit.testing.v1 import AppTest
+from streamlit.testing.v1.element_tree import Html
 from ui import sidebar_footer_html
 
 from real_estate_pipeline.analysis.listings import ListingStats
 
 APP = str(Path(__file__).resolve().parent.parent / "dashboard" / "app.py")
+
+
+def _html(node: Any) -> list[str]:
+    """The HTML pieces under a part of the app: st.html blocks, then markdown blocks
+    (ui.html writes through markdown, which keeps SVG drawings)."""
+    blocks = [item.value for item in node.get("html") if isinstance(item, Html)]
+    return blocks + [item.value for item in node.markdown]
+
+
 TIMEOUT_SECONDS = 30
 # A local port nothing listens on: connecting fails at once, as with a paused project.
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
@@ -136,7 +146,7 @@ def test_app_shows_the_data_sources_when_the_database_answers(monkeypatch: pytes
     app.switch_page("app_pages/check_price.py").run()
     assert not app.exception
     assert not app.sidebar.warning
-    assert app.sidebar.markdown[-1].value == sidebar_footer_html(STATUS.latest_sale, AS_OF)
+    assert _html(app.sidebar)[-1] == sidebar_footer_html(STATUS.latest_sale, AS_OF)
 
 
 @pytest.mark.parametrize(("view", "title"), VIEWS)

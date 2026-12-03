@@ -22,6 +22,7 @@ import pytest
 import streamlit as st
 from sqlalchemy.exc import OperationalError
 from streamlit.testing.v1 import AppTest
+from streamlit.testing.v1.element_tree import Html
 from theme import GREY_BAR, NAVY, TERRACOTTA
 from ui import BEIGE
 
@@ -44,6 +45,15 @@ from real_estate_pipeline.analysis.market import (
 )
 
 APP = str(Path(__file__).resolve().parent.parent / "dashboard" / "app.py")
+
+
+def _html(node: Any) -> list[str]:
+    """The HTML pieces under a part of the app: st.html blocks, then markdown blocks
+    (ui.html writes through markdown, which keeps SVG drawings)."""
+    blocks = [item.value for item in node.get("html") if isinstance(item, Html)]
+    return blocks + [item.value for item in node.markdown]
+
+
 PAGE = "app_pages/asking_vs_sold.py"
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
 TOULON = "83137"
@@ -309,6 +319,30 @@ def test_no_delay_zone_when_asking_follows_the_sold_months_at_once():
     assert view.delay_zone(both) is None
 
 
+def test_month_ticks_are_januaries_julies_and_the_last_month():
+    months = monthly_asking_vs_sold(
+        _sold_months((date(2025, 1, 5), 2500.0)),
+        _asking_months(
+            _listings(
+                {
+                    "first_seen_at": _timestamp("2026-11-10"),
+                    "last_seen_at": _timestamp("2026-11-11"),
+                }
+            )
+        ),
+    )
+    ticks = view.month_ticks(months)
+    assert [f"{t:%Y-%m}" for t in ticks] == ["2025-01", "2025-07", "2026-01", "2026-07", "2026-11"]
+
+
+def test_month_ticks_skip_a_last_month_too_close_to_a_label():
+    months = monthly_asking_vs_sold(
+        _sold_months((date(2025, 1, 5), 2500.0), (date(2025, 8, 5), 2500.0)),
+        _asking_months().iloc[0:0],
+    )
+    assert [f"{t:%Y-%m}" for t in view.month_ticks(months)] == ["2025-01", "2025-07"]
+
+
 def test_monthly_caption():
     assert view.monthly_caption(_months()).endswith(
         "None does yet: the first should come when DVF covers February 2026."
@@ -391,8 +425,8 @@ CARD = re.compile(
 def _cards(app: AppTest) -> dict[str, tuple[str, str | None, str | None]]:
     """Label -> (value, colour, sub-line) for each key-figure card."""
     cards = {}
-    for item in app.main.markdown:
-        match = CARD.search(item.value)
+    for value in _html(app.main):
+        match = CARD.search(value)
         if match:
             label, color, value, sub = match.groups()
             cards[label] = (value, color, sub)
@@ -400,7 +434,9 @@ def _cards(app: AppTest) -> dict[str, tuple[str, str | None, str | None]]:
 
 
 def _texts(app: AppTest) -> str:
-    return " ".join(item.value for item in app.main.markdown)
+    """Everything written in the main area: HTML blocks and markdown."""
+    blocks = _html(app.main)
+    return " ".join(blocks + [item.value for item in app.main.markdown])
 
 
 def _captions(app: AppTest) -> list[str]:
@@ -424,7 +460,8 @@ def test_page_opens_on_toulon_apartments_with_the_four_cards(fake_data):
         "Asking median per m²": ("3,000 €", TERRACOTTA, "35 listings · 20 Nov 2026"),
         "Time between the two": ("≈ 11 months", None, "Sold data ends Dec 2025"),
     }
-    assert [w.value for w in app.main.warning] == [view.BANNER_TEXT]
+    assert [w.value for w in app.main.warning] == [f"**{view.BANNER_TITLE}** {view.BANNER_TEXT}"]
+    assert "Typical asking price next to the typical sold price" in _texts(app)
     assert not _badges(app)
     texts = _texts(app)
     assert "Median price per m², sold and asking" in texts

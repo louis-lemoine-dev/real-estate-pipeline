@@ -10,7 +10,7 @@ import data_access
 import sold_view
 import streamlit as st
 import ui
-from theme import MUTED, NAVY, TERRACOTTA
+from theme import NAVY, TERRACOTTA
 
 from real_estate_pipeline.analysis.comparison import (
     asking_vs_sold,
@@ -41,7 +41,6 @@ with st.sidebar:
         index=list(sold_view.WINDOW_CHOICES).index(12),
         format_func=lambda months: view.window_label(months, latest),
         key="cmp_window",
-        help="The window ends on the latest sale in the data.",
     )
 
 commune_name = COMMUNE_NAMES[commune]
@@ -59,9 +58,8 @@ sold_stats = sold[segment]
 gap_months = months_between(sold_stats.window_end, asking.as_of) if pair.asking_live else None
 
 # --- Title, subtitle and the always-visible warning --------------------------------
-st.title(f"Asking versus sold · {commune_name}")
-ui.html(f'<div style="font-size:15px;color:{MUTED}">{view.SUBTITLE}</div>')
-st.warning(view.BANNER_TEXT, icon=":material/warning:", title=view.BANNER_TITLE)
+ui.page_header(f"Asking versus sold · {commune_name}", view.SUBTITLE)
+st.warning(f"**{view.BANNER_TITLE}** {view.BANNER_TEXT}", icon=":material/warning:")
 
 # --- Key figures -------------------------------------------------------------------
 cards = st.columns(4)

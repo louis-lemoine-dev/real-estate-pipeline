@@ -12,7 +12,7 @@ from pathlib import Path
 
 import streamlit as st
 from data_access import load_status, show_data_status
-from ui import inject_global_css
+from ui import PAGE, inject_global_css
 
 st.set_page_config(page_title="Toulon Market", page_icon=":material/home:", layout="wide")
 
@@ -64,7 +64,9 @@ if status is None:
     # Before the page: a page that cannot reach the database stops early (st.stop),
     # and nothing drawn after that would show.
     show_data_status(None)
-navigation.run()
+# Every page runs in one keyed container, so the stylesheet can space its sections.
+with st.container(key=PAGE):
+    navigation.run()
 if status is not None:
     # After the page, so the data sources sit below the page's filters, as designed.
     show_data_status(status)

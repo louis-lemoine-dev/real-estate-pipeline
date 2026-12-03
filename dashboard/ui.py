@@ -23,6 +23,7 @@ WHITE = "#FFFFFF"
 BEIGE = "#F3EEE6"
 GRID = "#F0EAE0"  # the faint gridlines and tracks of the design
 SHADOW = "0 1px 3px rgba(80,60,40,.05)"
+AMBER_BORDER = "#E9D49A"  # the banner's border in the design
 
 # Charts as in the design: faint gridlines, small muted labels, no axis line or
 # ticks, on white (Streamlit would otherwise paint the page colour behind them).
@@ -48,11 +49,64 @@ GLOBAL_CSS = f"""
 }}
 [class*="st-key-{PANEL}"], [class*="st-key-{NOTE}"] {{
   padding: 22px 24px;
+  gap: 12px;
+}}
+/* A panel's title starts at the panel's padding, as designed. */
+[class*="st-key-{PANEL}"] [data-testid="stHeading"] h3,
+[class*="st-key-{NOTE}"] [data-testid="stHeading"] h3 {{
+  padding: 0 !important;
+}}
+/* Prose in a beige note panel: 14px, as designed. */
+[class*="st-key-{NOTE}"] [data-testid="stMarkdownContainer"] p {{
+  font-size: 14px;
+  line-height: 1.6;
+}}
+/* Warning banner as in the design: thin amber border, 14px text. */
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {{
+  border: 1px solid {AMBER_BORDER};
+  border-radius: 12px;
+  padding: 13px 16px;
+}}
+[data-testid="stAlertContentWarning"] [data-testid="stMarkdownContainer"],
+[data-testid="stAlertContentWarning"] [data-testid="stMarkdownContainer"] * {{
+  font-size: 14px;
+  line-height: 1.5;
 }}
 [class*="st-key-{NOTE}"] {{
   background: {BEIGE};
   border: 1px solid {BORDER};
   border-radius: 14px;
+}}
+/* Page layout from the design: content starts 34px from the top, at most 1,140px
+   wide, 40px side margins, and 22px between sections (app.py runs every page
+   inside the container keyed "page"). */
+[data-testid="stMainBlockContainer"] {{
+  padding: 34px 40px 48px !important;
+  max-width: 1140px !important;
+  margin-left: 0 !important;
+  box-sizing: border-box;
+}}
+/* Streamlit gives every markdown block a -16px bottom margin to cancel the space
+   under its last paragraph. HTML blocks have no paragraph, so they were pulled 16px
+   into the next element (cards touching the panel below). Cancel both instead. */
+[data-testid="stMarkdownContainer"] {{
+  margin-bottom: 0 !important;
+}}
+[data-testid="stMarkdownContainer"] > :last-child {{
+  margin-bottom: 0;
+}}
+.st-key-page {{
+  gap: 22px;
+}}
+[data-testid="stHeading"] h1 {{
+  padding: 0 !important;
+  font-size: 32px;
+  letter-spacing: -.02em;
+}}
+.tm-subtitle {{
+  margin-top: -16px;  /* 6px under the title, as designed, instead of the 22px gap */
+  font-size: 15px;
+  color: {MUTED};
 }}
 .tm-card {{
   background: {WHITE};
@@ -147,9 +201,20 @@ def inject_global_css(page_titles: list[str]) -> None:
     st.html(GLOBAL_CSS + nav_icon_css(page_titles))
 
 
+# The container every page runs in (see app.py); its key gives the 22px gaps.
+PAGE = "page"
+
+
 def html(markup: str) -> None:
-    """Show a piece of HTML built by the helpers below."""
+    """Show a piece of HTML built by the helpers below. Markdown, not st.html: st.html
+    cleans out SVG drawings (dot rows, range bars, legend symbols)."""
     st.markdown(markup, unsafe_allow_html=True)
+
+
+def page_header(title: str, subtitle: str) -> None:
+    """The page title with its subtitle just under it, as in the design."""
+    st.title(title, anchor=False)
+    html(f'<div class="tm-subtitle">{escape(subtitle)}</div>')
 
 
 def card_html(label: str, value: str, sub: str = "", color: str | None = None) -> str:

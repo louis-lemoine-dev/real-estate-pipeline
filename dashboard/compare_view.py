@@ -363,13 +363,30 @@ def monthly_caption(months: pd.DataFrame) -> str:
 _PLOT_HEIGHT = 260
 
 
-_X_AXIS = alt.Axis(format="%b %Y", labelAngle=0, tickCount=8, **AXIS_STYLE)
-_Y_AXIS = alt.Axis(format=",.0f", **AXIS_STYLE)
+_Y_AXIS = alt.Axis(format=",.0f", tickCount=5, **AXIS_STYLE)
+# January carries its year, other months only their name: "Jan 2025, Jul, Jan 2026".
+_MONTH_LABEL = (
+    "month(datum.value) == 0 ? timeFormat(datum.value, '%b %Y') : timeFormat(datum.value, '%b')"
+)
 
 
-def _x(field: str) -> alt.X:
-    """The month axis, the same for every layer so they share one scale and one axis."""
-    return alt.X(f"{field}:T", title=None, axis=_X_AXIS)
+def month_ticks(months: pd.DataFrame) -> list[pd.Timestamp]:
+    """Axis labels as in the design: every January and July of the range, and the
+    last month (the listings), unless it falls within two months of a July/January."""
+    first, last = months["month_start"].min(), months["month_start"].max()
+    ticks = [start for start in pd.date_range(first, last, freq="MS") if start.month in (1, 7)]
+    if not ticks or (last - ticks[-1]).days > 62:
+        ticks.append(last)
+    return ticks
+
+
+def _x_axis(ticks: list[pd.Timestamp]) -> alt.Axis:
+    return alt.Axis(
+        values=[tick.isoformat() for tick in ticks],
+        labelExpr=_MONTH_LABEL,
+        labelAngle=0,
+        **AXIS_STYLE,
+    )
 
 
 def monthly_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
@@ -377,8 +394,15 @@ def monthly_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
     their value, and DVF's delay shaded in beige with a short explanation inside."""
     data = months.copy()
     data["label"] = [f"{start:%b %Y}" for start in data["month_start"]]
+    axis = _x_axis(month_ticks(months))
+
+    def _x(field: str) -> alt.X:
+        """The same month axis on every layer, so they share one scale and one axis."""
+        return alt.X(f"{field}:T", title=None, axis=axis)
+
     x = _x("month_start")
-    y = alt.Y("median:Q", title=None, scale=alt.Scale(zero=False), axis=_Y_AXIS)
+    # Padding keeps the top point's value label inside the chart.
+    y = alt.Y("median:Q", title=None, scale=alt.Scale(zero=False, padding=28), axis=_Y_AXIS)
 
     zone = delay_zone(months)
     zone_frame = pd.DataFrame(
@@ -433,6 +457,8 @@ def monthly_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
             shaded, zone_title, zone_detail, sold_line, sold_points, asking_points, asking_labels
         )
         .properties(height=_PLOT_HEIGHT)
+        # The axis labels count inside the chart's width, so none is clipped.
+        .properties(autosize=alt.AutoSizeParams(type="fit-x", contains="padding"))
         .configure(background=WHITE)
         .configure_view(stroke=None)
     )

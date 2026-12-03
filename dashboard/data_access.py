@@ -103,10 +103,7 @@ def show_data_status(status: DataStatus | None) -> None:
     if status is None:
         st.sidebar.warning(DATABASE_UNREACHABLE_MESSAGE, icon=":material/cloud_off:")
     else:
-        st.sidebar.markdown(
-            sidebar_footer_html(status.latest_sale, status.listings_as_of),
-            unsafe_allow_html=True,
-        )
+        st.sidebar.html(sidebar_footer_html(status.latest_sale, status.listings_as_of))
 
 
 # --- Sold prices (page 1) --------------------------------------------------------

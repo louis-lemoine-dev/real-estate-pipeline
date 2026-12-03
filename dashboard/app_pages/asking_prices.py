@@ -82,10 +82,7 @@ scale = view.card_scale(shown)  # one scale for both cards, so they compare at a
 cards = st.columns(len(segments))
 for column, (name, plural) in zip(cards, segments, strict=True):
     with column.container(key=f"panel-{name}", height="stretch"):
-        st.markdown(
-            view.type_card_html(all_figures[name], plural, commune_name, scale),
-            unsafe_allow_html=True,
-        )
+        ui.html(view.type_card_html(all_figures[name], plural, commune_name, scale))
 
 # --- Month by month ----------------------------------------------------------------
 plural = sold_view.SEGMENT_PLURALS[segment]
