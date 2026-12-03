@@ -94,6 +94,9 @@ _Last updated: 2 December 2026. Decisions and their reasons, so they are not re-
 - **The listing with the unexplained price star (`has_asterisk`) stays included**: its meaning is still unknown.
 - **Nothing is written to the database.** The function only reads.
 
+**Order of work (Louis, 3 Dec 2026)**
+- **The Notion write-up now comes before the merge.** New order: code and checks, open the PR and wait for green checks, the write-up (Louis approves), the notes on the same branch (they also record that the write-up is done), green checks again, merge on Louis's yes. Reason: with the write-up after the merge, `progress.md` could never record it, and a new session could not tell whether it was done. The write-up names the PR, not "merged"; if the code changes after it, an amendment is appended. The cost is one more run of the checks. `CLAUDE.md` and the skills `/open-and-merge-pr` and `/notion-task-page` follow this order.
+
 **Dashboard, step 4.2 (decided 22 Nov 2026)**
 - **The dashboard is built with Streamlit** (Louis, 22 Nov 2026). HTML and JavaScript are ruled out: too complicated for this project, and the database can only be reached through Python. Streamlit lets the dashboard call the existing Python functions directly.
 - **It shows both sold prices (DVF) and asking prices (ParuVendu), and both matter equally.** Two separate pages are the minimum. A view that puts asking prices next to sold prices may be the most valuable one; the structure step (4.2.1) decides.
