@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 import pandas as pd
 import streamlit as st
-from theme import BORDER, MUTED, TEXT
+from theme import BORDER, MUTED, NAVY, TEXT
 
 WHITE = "#FFFFFF"
 BEIGE = "#F3EEE6"
@@ -38,6 +38,10 @@ AXIS_STYLE = {
 # Containers get these key prefixes: `st.container(key=f"{PANEL}types")`.
 PANEL = "panel-"
 NOTE = "note-"
+# A panel holding a form (white fields, as in the design): key f"{PANEL}{FORM}property".
+FORM = "form-"
+# A segmented control drawn as the design's pill switch: key f"{PILL}mode".
+PILL = "pill-"
 
 GLOBAL_CSS = f"""
 <style>
@@ -60,6 +64,12 @@ GLOBAL_CSS = f"""
 [class*="st-key-{NOTE}"] [data-testid="stMarkdownContainer"] p {{
   font-size: 14px;
   line-height: 1.6;
+}}
+/* A list in a note panel ("Why this range"): 14px, 6px apart, as designed. */
+[class*="st-key-{NOTE}"] [data-testid="stMarkdownContainer"] li {{
+  font-size: 14px;
+  line-height: 1.55;
+  margin-bottom: 6px;
 }}
 /* Warning banner as in the design: thin amber border, 14px text. */
 [data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {{
@@ -220,6 +230,59 @@ GLOBAL_CSS = f"""
   margin-top: auto;
 }}
 .tm-footer {{ font-size: 12px; line-height: 1.6; color: {MUTED}; }}
+/* Pill switch, as in the design ("Check a price"): a beige track, the chosen option in
+   navy. Streamlit draws a segmented control as a group of radio buttons. */
+[class*="st-key-{PILL}"] [role="radiogroup"] {{
+  display: inline-flex;
+  width: auto;
+  gap: 2px;
+  padding: 3px;
+  background: {BEIGE};
+  border-radius: 999px;
+}}
+[class*="st-key-{PILL}"] [role="radio"] {{
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: {TEXT} !important;
+  padding: 8px 18px;
+  min-height: 40px;
+}}
+[class*="st-key-{PILL}"] [role="radio"][aria-checked="true"] {{
+  background: {NAVY} !important;
+  color: {WHITE} !important;
+}}
+[class*="st-key-{PILL}"] [role="radio"] p {{
+  color: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}}
+/* The smaller switch in a panel header ("Total price / Per m²"). */
+[class*="st-key-{PILL}"][class*="-small"] [role="radio"] {{ padding: 6px 14px; min-height: 34px; }}
+[class*="st-key-{PILL}"][class*="-small"] [role="radio"] p {{ font-size: 13px; }}
+[class*="st-key-{PILL}"][class*="-small"] {{ align-items: flex-end; }}
+/* Form fields, as in the design: white, a thin warm border, 10px corners, 14px text, and
+   no step buttons on the number boxes. */
+[class*="st-key-{PANEL}{FORM}"] [data-testid="stSelectbox"] [role="group"],
+[class*="st-key-{PANEL}{FORM}"] [data-testid="stNumberInputContainer"] {{
+  background: {WHITE} !important;
+  border: 1px solid {BORDER} !important;
+  border-radius: 10px !important;
+}}
+[class*="st-key-{PANEL}{FORM}"] [data-testid="stNumberInputContainer"] [data-baseweb="input"],
+[class*="st-key-{PANEL}{FORM}"] [data-testid="stNumberInputContainer"] input {{
+  background: {WHITE} !important;
+  border: 0 !important;
+}}
+[class*="st-key-{PANEL}{FORM}"] [data-testid="stSelectbox"] [role="group"] *,
+[class*="st-key-{PANEL}{FORM}"] input {{ font-size: 14px; }}
+[class*="st-key-{PANEL}{FORM}"] [data-testid="stWidgetLabel"] p {{
+  font-size: 13px;
+  font-weight: 500;
+}}
+[class*="st-key-{PANEL}{FORM}"] [data-testid="stNumberInputStepDown"],
+[class*="st-key-{PANEL}{FORM}"] [data-testid="stNumberInputStepUp"] {{ display: none; }}
 </style>
 """
 

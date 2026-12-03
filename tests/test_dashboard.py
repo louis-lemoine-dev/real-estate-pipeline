@@ -36,10 +36,9 @@ TIMEOUT_SECONDS = 30
 # A local port nothing listens on: connecting fails at once, as with a paused project.
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
 
-# The placeholder pages. Page 1 (sold prices) is built and has its own tests in
-# test_sold_prices_page.py.
+# The placeholder page. Pages 1 to 4 are built and have their own tests
+# (test_sold_prices_page.py and the others).
 VIEWS = [
-    ("app_pages/check_price.py", "Check a price"),
     ("app_pages/opportunities.py", "Opportunities"),
 ]
 
@@ -143,7 +142,7 @@ def test_app_shows_the_data_sources_when_the_database_answers(monkeypatch: pytes
     monkeypatch.setenv("DATABASE_URL", UNREACHABLE_URL)
     monkeypatch.setattr(data_access, "read_status", lambda engine: STATUS)
     app = run_app()
-    app.switch_page("app_pages/check_price.py").run()
+    app.switch_page("app_pages/opportunities.py").run()
     assert not app.exception
     assert not app.sidebar.warning
     assert _html(app.sidebar)[-1] == sidebar_footer_html(STATUS.latest_sale, AS_OF)
