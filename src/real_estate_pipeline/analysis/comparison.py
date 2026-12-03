@@ -71,18 +71,24 @@ def _number(value: Any) -> float | None:
     return None if value is None or pd.isna(value) else float(value)
 
 
+def listing_row(asking: ListingStats, commune_code: str, segment: str) -> dict[str, Any] | None:
+    """The row of the listing statistics for one commune and segment, as column -> value,
+    or None if it has no live listing."""
+    table = asking.by_segment
+    if table.empty:
+        return None
+    rows = table.loc[(table["commune_code"] == commune_code) & (table["segment"] == segment)]
+    if rows.empty:
+        return None
+    return cast(dict[str, Any], rows.iloc[0].to_dict())
+
+
 def asking_vs_sold(sold: ComparableStats, asking: ListingStats) -> AskingVsSold:
     """Pair the sold figures of one commune and segment with its asking figures."""
-    table = asking.by_segment
-    rows = (
-        table.loc[(table["commune_code"] == sold.commune_code) & (table["segment"] == sold.segment)]
-        if not table.empty
-        else table
-    )
-    if rows.empty:
+    row = listing_row(asking, sold.commune_code, sold.segment)
+    if row is None:
         asking_median, asking_count, asking_live, asking_low = None, 0, 0, True
     else:
-        row = rows.iloc[0]
         asking_median = _number(row["median_price_per_m2"])
         asking_count = int(row["with_surface_count"])
         asking_live = int(row["live_count"])
