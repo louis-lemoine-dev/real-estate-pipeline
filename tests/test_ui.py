@@ -68,6 +68,12 @@ def test_card_without_colour_or_sub_line_and_text_is_escaped():
     assert "A &lt; B" in card
 
 
+def test_a_small_card_value_is_24px_for_a_long_range():
+    card = ui.card_html("Typical range (25th–75th pct)", "2,123 – 3,415 €", small=True)
+    assert '<div class="tm-val" style="font-size:24px;padding-top:6px">' in card
+    assert "font-size:24px" not in ui.card_html("Sales", "2,582")
+
+
 def test_gap_pill_is_muted_only_when_asked():
     assert ui.gap_pill_html("+15.2 %") == '<span class="tm-gap">+15.2 %</span>'
     assert ui.gap_pill_html("No data", muted=True) == (
