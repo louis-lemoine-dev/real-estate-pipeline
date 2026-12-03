@@ -29,6 +29,7 @@ from real_estate_pipeline.analysis.market import (
     latest_sale_date,
     price_trend,
 )
+from real_estate_pipeline.analysis.opportunities import load_live_listings
 from real_estate_pipeline.common.db import get_engine
 
 logger = logging.getLogger(__name__)
@@ -162,6 +163,15 @@ def asking_history(
 ) -> pd.DataFrame:
     """Month by month, the listings of one commune and type."""
     return listing_history(shared_engine(), commune_code, segment, rooms=rooms, dpe=dpe)
+
+
+# --- Opportunities (page 5) --------------------------------------------------------
+
+
+@st.cache_data(ttl=LISTINGS_TTL_SECONDS, show_spinner=False)
+def live_listings() -> pd.DataFrame:
+    """Every live listing with its commune, type, price per m² and price drops."""
+    return load_live_listings(shared_engine())
 
 
 def read_or_stop[T](reader: Callable[..., T], *args: object) -> T:

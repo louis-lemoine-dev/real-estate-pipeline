@@ -21,6 +21,7 @@ from streamlit.testing.v1.element_tree import Html
 from ui import sidebar_footer_html
 
 from real_estate_pipeline.analysis.listings import ListingStats
+from real_estate_pipeline.analysis.market import ComparableStats
 
 APP = str(Path(__file__).resolve().parent.parent / "dashboard" / "app.py")
 
@@ -36,11 +37,9 @@ TIMEOUT_SECONDS = 30
 # A local port nothing listens on: connecting fails at once, as with a paused project.
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
 
-# The placeholder page. Pages 1 to 4 are built and have their own tests
-# (test_sold_prices_page.py and the others).
-VIEWS = [
-    ("app_pages/opportunities.py", "Opportunities"),
-]
+# Every page is built and opens in its own test file (test_sold_prices_page.py,
+# test_asking_prices_page.py, test_asking_vs_sold_page.py, test_check_price_page.py,
+# test_opportunities_page.py).
 
 
 def _timestamp(text: str) -> pd.Timestamp:
@@ -137,20 +136,33 @@ def test_app_warns_when_the_database_is_unreachable(monkeypatch: pytest.MonkeyPa
 
 
 def test_app_shows_the_data_sources_when_the_database_answers(monkeypatch: pytest.MonkeyPatch):
-    # A placeholder page: it reads nothing, so it runs to the end and the footer
-    # comes after it, at the foot of the sidebar.
+    # A page whose readers answer runs to the end, and the footer comes after it,
+    # at the foot of the sidebar. Check a price, with its three readers replaced.
     monkeypatch.setenv("DATABASE_URL", UNREACHABLE_URL)
     monkeypatch.setattr(data_access, "read_status", lambda engine: STATUS)
+    sold = ComparableStats(
+        "83137",
+        "apartment",
+        date(2025, 1, 1),
+        date(2025, 12, 31),
+        40,
+        2500.0,
+        2000.0,
+        3000.0,
+        False,
+    )
+    monkeypatch.setattr(data_access, "latest_sale", lambda: date(2025, 12, 31))
+    monkeypatch.setattr(data_access, "sold_comparables", lambda *args: sold)
+    monkeypatch.setattr(
+        data_access,
+        "asking_stats",
+        lambda *args: ListingStats(
+            by_segment=pd.DataFrame(), live_total=0, unmatched=0, as_of=None
+        ),
+    )
     app = run_app()
-    app.switch_page("app_pages/opportunities.py").run()
+    app.switch_page("app_pages/check_price.py").run()
     assert not app.exception
     assert not app.sidebar.warning
-    assert _html(app.sidebar)[-1] == sidebar_footer_html(STATUS.latest_sale, AS_OF)
-
-
-@pytest.mark.parametrize(("view", "title"), VIEWS)
-def test_each_page_opens(view: str, title: str):
-    app = run_app()
-    app.switch_page(view).run()
-    assert not app.exception
-    assert app.title[0].value == title
+    # Present in the sidebar; its place at the foot comes from the stylesheet (margin-top).
+    assert sidebar_footer_html(STATUS.latest_sale, AS_OF) in _html(app.sidebar)
