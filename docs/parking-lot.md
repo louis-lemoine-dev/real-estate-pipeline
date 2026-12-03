@@ -1,8 +1,12 @@
 # Open questions & parking lot
 
-_Last updated: 2 December 2026. Items resolved since the 3 November version are listed at the end, with the outcome._
+_Last updated: 3 December 2026. Items resolved since the 3 November version are listed at the end, with the outcome._
 
 ## Open
+
+### New since 3 December 2026 (4.2.6, checking the pages)
+- **Our sale counts are lower than public sites' for the same medians.** Toulon apartments 2025: 2,582 sales here, about 3,000-3,100 on Habity and stephanelarue.com, while the medians agree within 1 % (2,692 against 2,672-2,713). We keep only ordinary resales of type 121 with a built surface; their rules are not published. Not a sign of an error; look into it only if a count ever matters on its own.
+- **The page check is a scratch script only** (`scratch/scratch_validate_426.py`, gitignored, so not in the repo). It would be worth running again after the next DVF load (4.2.10) or a Streamlit upgrade. Decide then whether to turn it into a committed script.
 
 ### New since 2 December 2026 (dashboard design)
 - **Area within Toulon (Mourillon versus Pont-du-Las).** Louis's priority for comparing like with like. Sold data stores only the commune; listing cards say only "Toulon (83)". To research: whether the listing description or the listing's own page names the area, and whether the DVF+ API offers a finer field (cadastral section). The design shows the filter greyed out until then.
