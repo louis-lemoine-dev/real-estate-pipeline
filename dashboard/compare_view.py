@@ -95,6 +95,9 @@ def note_text(sold_end: date, as_of: date | None) -> str:
 _NICE_STEPS = (50, 100, 125, 250, 500, 750, 1000, 1500, 2000, 2500, 5000)
 _TICKS = 5
 _WIDTH, _LEFT, _RIGHT = 620, 30, 590  # SVG units; margins keep end labels inside
+# Each row is 8 units taller than on the canvas (52, not 44), so the value labels above
+# the markers are never clipped at the top (agreed with Louis, 3 Dec 2026).
+_ROW_HEIGHT, _MID, _LABEL_Y = 52, 30, 16
 
 
 @dataclass(frozen=True)
@@ -177,7 +180,7 @@ def _value_labels(sold_x: float | None, asking_x: float | None, pair: AskingVsSo
     ):
         if x is not None and value is not None:
             parts.append(
-                f'<text x="{x:.1f}" y="8" text-anchor="{anchors[side]}" fill="{color}">'
+                f'<text x="{x:.1f}" y="{_LABEL_Y}" text-anchor="{anchors[side]}" fill="{color}">'
                 f"{_number(value)}</text>"
             )
     return (
@@ -202,14 +205,14 @@ def dot_svg(pair: AskingVsSold, scale: Scale, place: str) -> str:
     shapes = []
     if sold_x is not None and asking_x is not None:
         shapes.append(
-            f'<line x1="{sold_x:.1f}" x2="{asking_x:.1f}" y1="22" y2="22" stroke="{GREY_BAR}" '
-            'stroke-width="3" stroke-linecap="round"/>'
+            f'<line x1="{sold_x:.1f}" x2="{asking_x:.1f}" y1="{_MID}" y2="{_MID}" '
+            f'stroke="{GREY_BAR}" stroke-width="3" stroke-linecap="round"/>'
         )
     if sold_x is not None:
-        shapes.append(f'<circle cx="{sold_x:.1f}" cy="22" r="8" fill="{NAVY}"/>')
+        shapes.append(f'<circle cx="{sold_x:.1f}" cy="{_MID}" r="8" fill="{NAVY}"/>')
     if asking_x is not None:
         shapes.append(
-            f'<rect x="{asking_x - 7.5:.1f}" y="14.5" width="15" height="15" rx="2" '
+            f'<rect x="{asking_x - 7.5:.1f}" y="{_MID - 7.5}" width="15" height="15" rx="2" '
             f'fill="{TERRACOTTA}"/>'
         )
     label = (
@@ -217,8 +220,8 @@ def dot_svg(pair: AskingVsSold, scale: Scale, place: str) -> str:
         f"{_describe('asking', pair.asking_median)} euros per square metre"
     )
     return (
-        f'<svg viewBox="0 0 {_WIDTH} 44" role="img" aria-label="{escape(label)}" '
-        f'style="width:100%;height:auto">{_gridlines(scale, 44)}{"".join(shapes)}'
+        f'<svg viewBox="0 0 {_WIDTH} {_ROW_HEIGHT}" role="img" aria-label="{escape(label)}" '
+        f'style="width:100%;height:auto">{_gridlines(scale, _ROW_HEIGHT)}{"".join(shapes)}'
         f"{_value_labels(sold_x, asking_x, pair)}</svg>"
     )
 

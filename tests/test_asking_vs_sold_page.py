@@ -215,9 +215,9 @@ def test_dot_svg_draws_sold_as_a_navy_circle_and_asking_as_a_terracotta_square()
     scale = view.Scale(2000.0, 4000.0)
     svg = view.dot_svg(_with(sold_median=2500.0, asking_median=3500.0), scale, "Toulon flats")
 
-    assert f'<circle cx="170.0" cy="22" r="8" fill="{NAVY}"/>' in svg
-    assert f'<rect x="442.5" y="14.5" width="15" height="15" rx="2" fill="{TERRACOTTA}"/>' in svg
-    assert f'<line x1="170.0" x2="450.0" y1="22" y2="22" stroke="{GREY_BAR}"' in svg
+    assert f'<circle cx="170.0" cy="30" r="8" fill="{NAVY}"/>' in svg
+    assert f'<rect x="442.5" y="22.5" width="15" height="15" rx="2" fill="{TERRACOTTA}"/>' in svg
+    assert f'<line x1="170.0" x2="450.0" y1="30" y2="30" stroke="{GREY_BAR}"' in svg
     assert f'fill="{NAVY}">2,500</text>' in svg and f'fill="{TERRACOTTA}">3,500</text>' in svg
     assert 'aria-label="Toulon flats: sold median 2,500, asking median 3,500 euros' in svg
 

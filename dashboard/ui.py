@@ -77,12 +77,13 @@ GLOBAL_CSS = f"""
   border: 1px solid {BORDER};
   border-radius: 14px;
 }}
-/* Page layout from the design: content starts 34px from the top, at most 1,140px
-   wide, 40px side margins, and 22px between sections (app.py runs every page
-   inside the container keyed "page"). */
+/* Page layout from the design: content starts 34px from the top, 40px side
+   margins and 22px between sections (app.py runs every page inside the container
+   keyed "page"). At most 1,360px wide: the canvas says 1,140px, widened (agreed with
+   Louis, 3 Dec 2026) so the charts use more of a wide screen. */
 [data-testid="stMainBlockContainer"] {{
   padding: 34px 40px 48px !important;
-  max-width: 1140px !important;
+  max-width: 1360px !important;
   margin-left: 0 !important;
   box-sizing: border-box;
 }}
