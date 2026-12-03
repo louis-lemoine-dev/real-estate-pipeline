@@ -206,6 +206,8 @@ def test_low_sample_text_names_the_thin_side_and_both_counts():
     no_listing = _check(sold=_sold(commune=CARQUEIRANNE, count=27))
     assert view.low_sample_text(no_listing) == "Low sample (27 sales)"
     assert view.low_sample_text(_check(sold=_sold(commune=CARQUEIRANNE))) is None
+    # No sale at all is not a thin sample: there is no figure to warn about.
+    assert view.low_sample_text(_check(sold=_sold(count=0))) is None
 
 
 # --- the bars ---
@@ -497,6 +499,8 @@ def test_selling_mode_keeps_the_figures_and_changes_the_texts(fake_data):
     }
     assert "Where your price sits" in [s.value for s in app.subheader]
     assert "Your competition" in _texts(app)
+    # Totals only, as designed: the bars carry the surface and the total figures.
+    assert "2,582 sales, for 62 m²" in _texts(app) and ">132,000</text>" in _texts(app)
     assert not app.get("button_group") or all(
         b.key != "pill-unit-small" for b in app.get("button_group")
     )  # selling shows totals only, as designed
