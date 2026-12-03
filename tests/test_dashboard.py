@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import data_access
 import pandas as pd
@@ -17,10 +17,21 @@ import pytest
 import streamlit as st
 from sqlalchemy.engine import Engine
 from streamlit.testing.v1 import AppTest
+from streamlit.testing.v1.element_tree import Html
+from ui import sidebar_footer_html
 
 from real_estate_pipeline.analysis.listings import ListingStats
 
 APP = str(Path(__file__).resolve().parent.parent / "dashboard" / "app.py")
+
+
+def _html(node: Any) -> list[str]:
+    """The HTML pieces under a part of the app: st.html blocks, then markdown blocks
+    (ui.html writes through markdown, which keeps SVG drawings)."""
+    blocks = [item.value for item in node.get("html") if isinstance(item, Html)]
+    return blocks + [item.value for item in node.markdown]
+
+
 TIMEOUT_SECONDS = 30
 # A local port nothing listens on: connecting fails at once, as with a paused project.
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
@@ -28,7 +39,6 @@ UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
 # The placeholder pages. Page 1 (sold prices) is built and has its own tests in
 # test_sold_prices_page.py.
 VIEWS = [
-    ("app_pages/asking_vs_sold.py", "Asking versus sold"),
     ("app_pages/check_price.py", "Check a price"),
     ("app_pages/opportunities.py", "Opportunities"),
 ]
@@ -66,21 +76,7 @@ def run_app() -> AppTest:
     return AppTest.from_file(APP, default_timeout=TIMEOUT_SECONDS).run()
 
 
-# --- The status line -------------------------------------------------------------
-
-
-def test_status_line_names_the_sold_date_and_the_listings():
-    assert data_access.status_line(STATUS) == (
-        "Sold data up to 31 Dec 2025 · 143 live listings (as of 20 Nov 2026)"
-    )
-
-
-def test_status_line_without_a_listing_date():
-    status = data_access.DataStatus(date(2025, 12, 31), 0, None)
-    assert data_access.status_line(status) == "Sold data up to 31 Dec 2025 · 0 live listings"
-
-
-# --- Reading the status through the analysis functions -----------------------------
+# --- The data status -------------------------------------------------------------
 
 
 def test_read_status_takes_each_figure_from_the_analysis_functions(
@@ -141,13 +137,16 @@ def test_app_warns_when_the_database_is_unreachable(monkeypatch: pytest.MonkeyPa
     ]
 
 
-def test_app_shows_the_status_line_when_the_database_answers(monkeypatch: pytest.MonkeyPatch):
+def test_app_shows_the_data_sources_when_the_database_answers(monkeypatch: pytest.MonkeyPatch):
+    # A placeholder page: it reads nothing, so it runs to the end and the footer
+    # comes after it, at the foot of the sidebar.
     monkeypatch.setenv("DATABASE_URL", UNREACHABLE_URL)
     monkeypatch.setattr(data_access, "read_status", lambda engine: STATUS)
     app = run_app()
+    app.switch_page("app_pages/check_price.py").run()
     assert not app.exception
     assert not app.sidebar.warning
-    assert [caption.value for caption in app.sidebar.caption] == [data_access.status_line(STATUS)]
+    assert _html(app.sidebar)[-1] == sidebar_footer_html(STATUS.latest_sale, AS_OF)
 
 
 @pytest.mark.parametrize(("view", "title"), VIEWS)

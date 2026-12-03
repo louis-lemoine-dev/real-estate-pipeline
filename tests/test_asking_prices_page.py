@@ -8,6 +8,7 @@ built through the real analysis functions, so no test touches a database.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -20,7 +21,8 @@ import pytest
 import streamlit as st
 from sqlalchemy.exc import OperationalError
 from streamlit.testing.v1 import AppTest
-from theme import TERRACOTTA
+from streamlit.testing.v1.element_tree import Html
+from theme import AMBER, TERRACOTTA
 
 from real_estate_pipeline.analysis.listings import (
     ListingStats,
@@ -30,6 +32,15 @@ from real_estate_pipeline.analysis.listings import (
 )
 
 APP = str(Path(__file__).resolve().parent.parent / "dashboard" / "app.py")
+
+
+def _html(node: Any) -> list[str]:
+    """The HTML pieces under a part of the app: st.html blocks, then markdown blocks
+    (ui.html writes through markdown, which keeps SVG drawings)."""
+    blocks = [item.value for item in node.get("html") if isinstance(item, Html)]
+    return blocks + [item.value for item in node.markdown]
+
+
 PAGE = "app_pages/asking_prices.py"
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
 TOULON = "83137"
@@ -196,38 +207,146 @@ def test_month_label():
     assert view.month_label(_timestamp("2026-11-01", tz=None)) == "Nov 2026"
 
 
-def test_range_chart_is_a_terracotta_bar_with_a_square_at_the_median():
-    figures = view.segment_figures(_stats(SAMPLE), TOULON, "apartment")
-    assert figures is not None
+def _figures(**changes: Any) -> view.SegmentFigures:
+    base = view.SegmentFigures(
+        live_count=109,
+        with_surface_count=102,
+        median=3102.0,
+        q25=2581.0,
+        q75=3933.0,
+        low_sample=False,
+        listings_with_price_drop=0,
+        price_drop_events=0,
+    )
+    return replace(base, **changes)
 
-    bar, median = view.range_chart(figures).to_dict()["layer"]
 
-    assert bar["mark"]["type"] == "bar" and bar["mark"]["color"] == TERRACOTTA
-    assert (bar["encoding"]["x"]["field"], bar["encoding"]["x2"]["field"]) == ("q25", "q75")
-    assert median["mark"]["type"] == "square" and median["mark"]["color"] == TERRACOTTA
-    assert median["encoding"]["x"]["field"] == "median"
+def test_card_scale_runs_from_the_thousand_below_to_the_thousand_above():
+    houses = _figures(median=4195.0, q25=3136.0, q75=4560.0)
+    scale = view.card_scale([_figures(), houses])
+    assert scale == view.CardScale(2000.0, 5000.0)
+    assert view.card_scale([_figures(median=None)]) is None
+
+
+def test_card_scale_of_a_single_price_still_has_a_width():
+    one = _figures(median=3000.0, q25=3000.0, q75=3000.0)
+    assert view.card_scale([one]) == view.CardScale(3000.0, 4000.0)
+
+
+def test_range_bar_tints_only_the_middle_half_and_writes_its_ends():
+    svg = view.range_svg(_figures(), view.CardScale(2000.0, 5000.0), "apartments")
+
+    # Grey track across the whole width, as in the design.
+    assert '<line x1="10" x2="310" y1="18" y2="18" stroke="#F0EAE0"' in svg
+    # Pale terracotta pill from 2,581 (x 68.1) to 3,933 (x 203.3).
+    assert f'<rect x="68.1" y="9" width="135.2" height="18" rx="9" fill="{TERRACOTTA}" ' in svg
+    assert 'fill-opacity="0.18"' in svg
+    # Solid square at the median, 3,102 (x 120.2).
+    assert f'<rect x="113.2" y="11" width="14" height="14" rx="2" fill="{TERRACOTTA}"/>' in svg
+    assert '<text x="68.1" y="43" text-anchor="middle">2,581</text>' in svg
+    assert '<text x="203.3" y="43" text-anchor="middle">3,933</text>' in svg
+
+
+def test_range_bar_of_one_listing_is_a_round_pill_with_its_labels_apart():
+    one = _figures(median=3000.0, q25=3000.0, q75=3000.0)
+    svg = view.range_svg(one, view.CardScale(2000.0, 5000.0), "houses")
+
+    assert 'width="18.0" height="18" rx="9"' in svg
+    assert 'text-anchor="end">3,000</text>' in svg and 'text-anchor="start">3,000</text>' in svg
+
+
+def test_sample_stat_is_ok_or_low_in_amber():
+    assert view.sample_stat(_figures()) == ("OK", "sample size", None)
+    low = _figures(with_surface_count=1, low_sample=True)
+    assert view.sample_stat(low) == ("Low", "sample size, 1 listing", AMBER)
+
+
+def test_type_card_has_the_design_parts():
+    card = view.type_card_html(_figures(), "apartments", "Toulon", view.CardScale(2000, 5000))
+
+    assert ">Apartments</div>" in card and ">109 live</span>" in card
+    assert f"color:{TERRACOTTA};" in card and ">3,102 €</span>" in card
+    assert ">median per m²</span>" in card
+    assert "<svg" in card
+    assert "border-top:1px solid #F0EAE0" in card
+    for value, label in (
+        ("102", "with a surface"),
+        ("0", "with a price drop"),
+        ("OK", "sample size"),
+    ):
+        assert f"<span>{value}</span></b>" in card and f">{label}</span>" in card
+
+
+def test_type_card_without_listings_or_without_a_surface():
+    empty = view.type_card_html(None, "houses", "Toulon", None)
+    assert "No live houses listed in Toulon yet." in empty and ">0 live</span>" in empty
+    no_surface = view.type_card_html(_figures(median=None), "houses", "Toulon", None)
+    assert "<svg" not in no_surface and "no price per m²" in no_surface
 
 
 def test_month_charts_are_terracotta_and_low_sample_months_are_hollow_squares():
     history = _history(SAMPLE.iloc[:5])  # 5 apartments: a low-sample month
 
     count = view.listings_count_chart(history).to_dict()
-    layers = view.median_month_chart(history).to_dict()["layer"]
+    median = view.median_month_chart(history).to_dict()
 
-    assert count["mark"]["type"] == "bar" and count["mark"]["color"] == TERRACOTTA
-    assert count["encoding"]["y"]["field"] == "listing_count"
-    assert [layer["mark"]["type"] for layer in layers] == [
-        "area",
-        "rule",
+    line, dots, label = count["layer"]
+    assert (line["mark"]["type"], dots["mark"]["type"]) == ("line", "circle")
+    assert line["mark"]["color"] == dots["mark"]["color"] == TERRACOTTA
+    assert line["encoding"]["y"]["field"] == "listing_count"
+    assert label["mark"]["type"] == "text" and label["encoding"]["text"]["field"] == "listing_count"
+    band, mline, solid, hollow, mlabel = median["layer"]
+    assert [layer["mark"]["type"] for layer in median["layer"]] == [
+        "bar",
         "line",
         "square",
         "point",
+        "text",
     ]
-    assert all(layer["mark"]["color"] == TERRACOTTA for layer in layers)
-    hollow = layers[4]
+    assert band["encoding"]["y"]["field"] == "q25_price_per_m2"
+    assert band["encoding"]["y2"]["field"] == "q75_price_per_m2"
+    assert band["mark"]["opacity"] == 0.18  # the same pale pill as on the cards
     assert hollow["mark"]["filled"] is False and hollow["mark"]["shape"] == "square"
     assert hollow["transform"] == [{"filter": "datum.low_sample"}]
-    assert layers[3]["transform"] == [{"filter": "!datum.low_sample"}]
+    assert solid["transform"] == [{"filter": "!datum.low_sample"}]
+    assert mlabel["mark"]["color"] == TERRACOTTA
+    # Only the latest month carries its value.
+    assert mlabel["transform"][-1] == {"filter": "datum.rank == 1"}
+    for chart in (count, median):
+        assert chart["config"]["background"] == "#FFFFFF"
+
+
+def test_month_axis_shows_month_and_year_of_the_months_with_data():
+    history = _history(SAMPLE.iloc[:5])  # one month: Nov 2026
+
+    x = view.listings_count_chart(history).to_dict()["layer"][0]["encoding"]["x"]
+
+    assert x["axis"]["format"] == "%b %Y"
+    assert x["axis"]["tickCount"] == "month"
+    assert "scale" not in x  # no fixed range: the axis follows the data
+
+
+def test_collecting_badge_and_chart_header():
+    history = _history(SAMPLE.iloc[:5])
+    assert view.collecting_badge(history) == "Collecting since Nov 2026"
+    assert view.collecting_badge(history.iloc[0:0]) is None
+    header = view.chart_header_html("Live listings, month by month", "Collecting since Nov 2026")
+    assert ">Live listings, month by month</div>" in header
+    assert "border-radius:999px" in header and ">Collecting since Nov 2026</span>" in header
+    assert "<span" not in view.chart_header_html("Title", None)
+
+
+def test_month_captions():
+    history = _history(SAMPLE.iloc[:5])
+    assert view.count_caption(history, "apartments", "Toulon") == (
+        "One point so far: 5 live apartments in Toulon. The line grows as the scraper runs "
+        "over the coming months."
+    )
+    caption = view.median_caption(history, "apartments")
+    assert caption.startswith("Apartments. Shows whether asking prices rise or fall")
+    assert caption.endswith("Hollow squares: fewer than 30 listings with a surface.")
+    full = view.median_caption(_history(SAMPLE.iloc[:35]), "apartments")
+    assert "Hollow" not in full
 
 
 # --- The page ----------------------------------------------------------------------
@@ -272,7 +391,8 @@ def run_page() -> AppTest:
 
 
 def _markdown(app: AppTest) -> list[str]:
-    return [item.value for item in app.main.markdown]
+    """Markdown and HTML blocks of the main area."""
+    return [item.value for item in app.main.markdown] + _html(app.main)
 
 
 def _captions(app: AppTest) -> list[str]:
@@ -287,8 +407,9 @@ def test_page_opens_on_toulon_with_the_banner_and_the_apartment_card(fake_data):
     assert any("as of 20 Nov 2026" in caption for caption in _captions(app))
     assert any("drop out of view without being sold" in w.value for w in app.main.warning)
     assert any("2,380 €" in text and TERRACOTTA in text for text in _markdown(app))
-    assert "No live houses listed in Toulon yet." in _captions(app)
-    assert any("Collecting since Nov 2026" in caption for caption in _captions(app))
+    assert any("No live houses listed in Toulon yet." in text for text in _markdown(app))
+    assert any(">Collecting since Nov 2026</span>" in text for text in _markdown(app))
+    assert any("One point so far:" in text for text in _markdown(app))
     assert fake_data["stats"] == [((), ())]
     assert fake_data["history"] == [(TOULON, "apartment", (), ())]
 
@@ -317,20 +438,21 @@ def test_the_filters_reach_the_readers(fake_data):
     assert any("2 listings left out by the rooms or DPE filters" in text for text in _markdown(app))
 
 
-def test_low_sample_badge_on_a_thin_group(fake_data):
+def test_a_thin_group_says_low_sample_in_its_card(fake_data):
     app = run_page()
     app.selectbox(key="asking_commune").set_value(LE_REVEST)
     app.run()
 
-    badges = [text for text in _markdown(app) if "Low sample" in text]
-    assert badges and "Low sample (1 listing)" in badges[0]
-    assert "No live apartments listed in Le Revest-les-Eaux yet." in _captions(app)
+    texts = _markdown(app)
+    assert any(f'color:{AMBER}">Low</span>' in t and "sample size, 1 listing" in t for t in texts)
+    assert any("No live apartments listed in Le Revest-les-Eaux yet." in t for t in texts)
 
 
-def test_no_low_sample_badge_on_toulon_apartments(fake_data):
+def test_toulon_apartments_have_an_ok_sample(fake_data):
     app = run_page()
 
-    assert not [text for text in _markdown(app) if "Low sample" in text]
+    assert not any(">Low</span>" in text for text in _markdown(app))
+    assert any("<span>OK</span>" in text for text in _markdown(app))
 
 
 def test_price_drops_and_what_is_not_counted_are_shown(fake_data):
@@ -347,10 +469,10 @@ def test_a_commune_without_listings_says_so_everywhere(fake_data):
     app.run()
 
     assert not app.exception
-    captions = _captions(app)
-    assert "No live apartments listed in Carqueiranne yet." in captions
-    assert "No live houses listed in Carqueiranne yet." in captions
-    assert any("No listing seen yet for this commune and type." in c for c in captions)
+    texts = " ".join(_markdown(app))
+    assert "No live apartments listed in Carqueiranne yet." in texts
+    assert "No live houses listed in Carqueiranne yet." in texts
+    assert "No listing seen yet for this commune and type." in texts
 
 
 def test_page_says_so_and_stops_when_the_database_is_down(fake_data, monkeypatch):

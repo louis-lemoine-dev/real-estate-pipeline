@@ -32,6 +32,7 @@ Defined once in `dvf/orchestrator.py` (`DEFAULT_COMMUNE_CODES`); the runner acce
 - Check the running app without a browser (Streamlit agent API, from the Streamlit skill): `poetry run streamlit run dashboard/app.py --server.headless=true --server.address=127.0.0.1 --server.port=8765 --server.enableAgentApi=true`, then `POST http://127.0.0.1:8765/_stcore/agent/interact` with `{}` (then `{"session_id": ..., "page": "<url_path>"}` to change page). Pass the flag on the command line only, never in `config.toml`.
 - Streamlit agent skill (Claude Code reads it as `/developing-with-streamlit`): `poetry run streamlit skills --yes` links `.agents/skills/` and `.claude/skills/` to the skill bundled in the installed Streamlit (gitignored). Re-run it after rebuilding `.venv` or upgrading Streamlit if the links break. Its advice never overrides `CLAUDE.md`.
 
+- Screenshot the running app (Playwright, installed in a scratch virtual environment outside the project, with Chromium and WebKit): `<venv>/bin/python scratch/scratch_shot.py "" asking_prices asking_vs_sold` (gitignored script; `WAIT_MS=12000` for the slow page 1 commune chart). Check Safari layout with WebKit, not only Chromium.
 ## Tools and resources
 
 - **Supabase:** project ref in `CLAUDE.local.md` (the repo is public, so it stays out of tracked files), region `eu-central-2` (Zurich), Session pooler. MCP connector scoped read-only with the custom URL `https://mcp.supabase.com/mcp?project_ref=<project-ref>&read_only=true` (the directory connector grants org-wide access with no way to restrict it). It supports `list_tables` (`verbose=True` for full column metadata) and `execute_sql` for SELECT queries; it cannot write. Writes go through the project's own committed scripts.
@@ -65,6 +66,8 @@ Defined once in `dvf/orchestrator.py` (`DEFAULT_COMMUNE_CODES`); the runner acce
 - Merging can be refused with green checks if `main` moved: `gh pr update-branch <number>`, then re-check and merge (never `--admin`).
 - Notion `alter column` drops `COMMENT` annotations: field descriptions must be re-added in the UI afterwards.
 - VS Code/Poetry: if VS Code says no interpreter is selected, pick the Poetry one (`.venv`), not the bare pyenv 3.12.4. Picking pyenv rewrites `.vscode/settings.json`, a tracked file: never commit it (use `git add src tests`, not `git add -A`).
+
+- Streamlit layout (1.67): every markdown block has a hidden `margin-bottom: -16px` that pulls an HTML block into the next element (cancelled in `dashboard/ui.py`); `st.html` strips SVG (use markdown for drawings); Altair charts get the page colour as background unless the chart sets `configure(background=...)`; Safari ignores `scrollbar-gutter`, so the sidebar's padding is fixed in the stylesheet. In the headless tester, `st.html` blocks are read with `app.get("html")`, markdown with `app.markdown`.
 
 ## Terminal and macOS gotchas (learned 3–8 Nov 2026)
 

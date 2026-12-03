@@ -9,9 +9,18 @@ _Last updated: 2 December 2026. Items resolved since the 3 November version are 
 - **Check for the October 2026 DVF release** (Louis saw an October 2026 update on the DVF site). Our counts were unchanged on 4 Nov 2026, but our source is Cerema's DVF+, which may lag. Roadmap 4.2.10: a read-only count check first, then a full load (about 75 minutes) with Louis's go.
 - **French/English switch** for the dashboard: later task (4.2.9); every label would be written twice.
 - **DPE filters work on listings only:** sold data has no energy rating.
-- **Low-sample stretches of the trend are not dashed yet** (page 1): they show as hollow points with a tooltip note and the low-sample badge. A dashed segment needs an extra Altair layer; add it if it reads better.
+- **Low-sample stretches of the trend are not dashed yet** (page 1): they show as hollow points, and the legend now says how many periods are thin. A dashed segment needs an extra Altair layer; add it if it reads better.
 - **Monthly listing charts need regular scraping** to fill (one point today); scheduling is Phase 7. **The scraper has not run since 20 Nov 2026**, so the page shows that date; a manual run (`poetry run python scripts/scrape_paruvendu.py --max-pages 5`, Louis's go) would add a second sighting.
 - **The month price after a price change is not checked on real data** (4.2.5b): no change is logged yet; tests only. Check it with the price-drop figures below once real changes exist.
+
+### New since 3 December 2026 (page 3 and the design pass)
+- **Page 2's subtitle and banner do not follow the design yet** (the design has a 15px subtitle under the title and a one-line banner, as on page 3). Small; do it when page 2 is next touched.
+- **The design's page 3 offers "All types" and "All communes with listings"**, while its cards describe a single commune and type. Not built: one commune and one type at a time. Revisit if a combined view is wanted.
+- **The design's line "Months below 30 sales carry the low-sample tag" (page 3 monthly chart) is not shown**: the chart does not tag thin months yet.
+- **The "Toulon Market" logo is an image**, so its text uses the system font, not Inter. Draw the words as shapes if it ever looks wrong.
+- **The stylesheet relies on Streamlit's `data-testid` names and keyed-container classes.** Re-check the pages with the Playwright screenshots after any Streamlit upgrade (the version is pinned to 1.67.x).
+- **"Collecting since" shows the month only** ("Nov 2026"), not the day of the design: the monthly data does not carry the first day seen.
+- **The page 2 monthly listing count can sit above the top gridline** (109 against a top line at 100); harmless, revisit when more months exist.
 
 ### New since 4 November 2026
 - **The first-request retry budget is thin.** Hyères needed 4 of its 5 attempts in the second full load. A failed commune is recorded and can be re-run with the command the report prints, so a failure costs time, not data; consider raising the budget before scheduling (Phase 7).

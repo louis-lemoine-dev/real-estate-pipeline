@@ -8,8 +8,11 @@ The five views follow docs/dashboard-design.md. They are placeholders until
 tasks 4.2.5 (pages 1 to 3), 4.2.7 (check a price) and 4.2.8 (opportunities).
 """
 
+from pathlib import Path
+
 import streamlit as st
-from data_access import show_data_status
+from data_access import load_status, show_data_status
+from ui import PAGE, inject_global_css
 
 st.set_page_config(page_title="Toulon Market", page_icon=":material/home:", layout="wide")
 
@@ -50,6 +53,20 @@ PAGES = [
     ),
 ]
 
+# The house icon and "Toulon Market" at the top of the sidebar, as in the design.
+LOGO = Path(__file__).parent / "static" / "logo.svg"
+
+inject_global_css([page.title for page in PAGES])
+st.logo(str(LOGO), size="large")
 navigation = st.navigation(PAGES)
-show_data_status()
-navigation.run()
+status = load_status()
+if status is None:
+    # Before the page: a page that cannot reach the database stops early (st.stop),
+    # and nothing drawn after that would show.
+    show_data_status(None)
+# Every page runs in one keyed container, so the stylesheet can space its sections.
+with st.container(key=PAGE):
+    navigation.run()
+if status is not None:
+    # After the page, so the data sources sit below the page's filters, as designed.
+    show_data_status(status)

@@ -7,6 +7,8 @@ only lays them out. Nothing is written to the database.
 import data_access
 import sold_view as view
 import streamlit as st
+import ui
+from theme import NAVY
 
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 
@@ -20,45 +22,31 @@ with st.sidebar:
         format_func=COMMUNE_NAMES.__getitem__,
         key="sold_commune",
     )
-    segment = (
-        st.segmented_control(
-            "Property type",
-            list(view.SEGMENT_LABELS),
-            format_func=view.SEGMENT_LABELS.__getitem__,
-            default="apartment",
-            required=True,
-            key="sold_segment",
-        )
-        or "apartment"
+    segment = st.selectbox(
+        "Property type",
+        list(view.SEGMENT_LABELS),
+        format_func=view.SEGMENT_LABELS.__getitem__,
+        key="sold_segment",
     )
-    years = st.select_slider(
-        "Years",
-        options=list(range(view.FIRST_YEAR, latest.year + 1)),
-        value=(view.FIRST_YEAR, latest.year),
-        key="sold_years",
+    from_column, to_column = st.columns(2)
+    start_year = from_column.selectbox(
+        "From year", list(range(view.FIRST_YEAR, latest.year + 1)), key="sold_from"
     )
-    start_year, end_year = years if isinstance(years, tuple) else (years, years)
-    period = (
-        st.segmented_control(
-            "Trend by",
-            list(view.PERIOD_LABELS),
-            format_func=view.PERIOD_LABELS.__getitem__,
-            default="year",
-            required=True,
-            key="sold_period",
-        )
-        or "year"
+    # Newest first, as in the design; never before the "from" year.
+    end_year = to_column.selectbox(
+        "To year", list(range(latest.year, start_year - 1, -1)), key="sold_to"
     )
-    window = (
-        st.segmented_control(
-            "Key figures over",
-            list(view.WINDOW_CHOICES),
-            format_func=lambda months: f"{months} months",
-            default=12,
-            required=True,
-            key="sold_window",
-        )
-        or 12
+    period = st.selectbox(
+        "Trend by",
+        list(view.PERIOD_LABELS),
+        format_func=view.PERIOD_LABELS.__getitem__,
+        key="sold_period",
+    )
+    window = st.selectbox(
+        "Key figures over",
+        list(view.KEY_WINDOW_LABELS),
+        format_func=view.KEY_WINDOW_LABELS.__getitem__,
+        key="sold_window",
     )
 
 commune_name = COMMUNE_NAMES[commune]
@@ -79,53 +67,57 @@ yearly = (
 change = view.year_change(yearly)
 
 # --- Title and key figures -------------------------------------------------------
-st.title(f"Sold prices · {commune_name} {plural}")
 data_ends = " (the data ends there)" if window_end == latest else ""
-st.caption(
-    f"Median price per m² of resales, {start_year} to {end_year}. Key figures cover "
-    f"{view.short_date(stats.window_start)} to {view.short_date(stats.window_end)}{data_ends}."
+ui.page_header(
+    f"Sold prices · {commune_name} {plural}",
+    f"Median price per m² of resales, {start_year} to {end_year}. Key figures cover the "
+    f"last {window} months: {view.window_dates(stats.window_start, stats.window_end)}"
+    f"{data_ends}.",
 )
 
 cards = st.columns(4)
-cards[0].metric(
-    "Median price per m²",
-    view.euros(stats.median_price_per_m2),
-    border=True,
-    height="stretch",
-    help="Half of the sales in the window sold above this price per m², half below.",
-)
-cards[1].metric(
-    "Typical range (25th–75th pct)",
-    view.euro_range(stats.q25_price_per_m2, stats.q75_price_per_m2),
-    border=True,
-    height="stretch",
-    help="The middle half of the sales: a quarter sold below, a quarter above.",
-)
-cards[2].metric(
-    "Sales behind these figures", f"{stats.sale_count:,}", border=True, height="stretch"
-)
-if change is None:
-    cards[3].metric("Change on the previous year", "—", border=True, height="stretch")
-else:
-    since = (
-        None
-        if change.since_first is None
-        else f"{view.percent(change.since_first)} since {change.first_year}"
+with cards[0]:
+    ui.html(
+        ui.card_html(
+            "Median price per m²",
+            view.euros(stats.median_price_per_m2),
+            view.window_dates(stats.window_start, stats.window_end),
+            color=NAVY,
+        )
     )
-    cards[3].metric(
-        f"Change vs {change.last_year - 1}",
-        view.percent(change.on_previous),
-        delta=since,
-        delta_color="off",
-        border=True,
-        height="stretch",
-        help="Yearly median of the last chosen year against the year before.",
+with cards[1]:
+    ui.html(
+        ui.card_html(
+            "Typical range (25th–75th pct)",
+            view.euro_range(stats.q25_price_per_m2, stats.q75_price_per_m2),
+            "Half of the sales fall here",
+            small=True,
+        )
     )
+with cards[2]:
+    ui.html(
+        ui.card_html(
+            "Sales behind these figures",
+            f"{stats.sale_count:,}",
+            view.sample_sub(stats.sale_count, stats.low_sample),
+        )
+    )
+with cards[3]:
+    if change is None:
+        ui.html(ui.card_html("Change on the previous year", "—", "Needs two years of data"))
+    else:
+        ui.html(
+            ui.card_html(
+                f"Change vs {change.last_year - 1}",
+                view.percent(change.on_previous),
+                view.change_sub(change),
+            )
+        )
 if stats.low_sample:
     st.badge(
         f"Low sample ({stats.sale_count} sales)",
         icon=":material/warning:",
-        color="orange",
+        color="yellow",
         help="Fewer than 30 sales: the figures are shown, but they move a lot "
         "from one sale to the next.",
     )
@@ -133,47 +125,39 @@ if stats.low_sample:
 # --- Trend and sales per period --------------------------------------------------
 period_word = "year" if period == "year" else "quarter"
 left, right = st.columns([2.2, 1])
-with left.container(border=True):
-    st.subheader(f"Median price per m², by {period_word}")
+with left.container(key="panel-trend", height="stretch"):
+    st.subheader(f"Median price per m², by {period_word}", anchor=False)
     if bool(trend["median_price_per_m2"].notna().any()):
         st.altair_chart(
             view.trend_chart(trend, period),
             alt=f"Median price per m² of {commune_name} {plural} by {period_word}, "
             f"{start_year} to {end_year}, with the middle half of sales as a band.",
         )
+        ui.html(view.trend_legend_html(trend, commune_name, period))
     else:
-        st.info("No sale in these years.", icon=":material/info:")
-    st.caption(
-        "Line: median. Band: middle half of the sales (25th to 75th percentile). "
-        "Hollow points: fewer than 30 sales. A gap means a period with no sale."
-    )
-with right.container(border=True):
-    st.subheader(f"Sales per {period_word}")
-    st.dataframe(
-        view.trend_table(trend, period),
-        hide_index=True,
-        column_config={
-            "Median €/m²": st.column_config.NumberColumn(format="localized"),
-            "Sales": st.column_config.NumberColumn(format="localized"),
-        },
-        alt=f"Median price per m² and number of sales of {commune_name} {plural} "
-        f"per {period_word}.",
+        ui.html('<div class="tm-muted">No sale in these years.</div>')
+with right.container(key="panel-table", height="stretch"):
+    st.subheader(f"Sales per {period_word}", anchor=False)
+    ui.html(view.sales_table_html(trend, period))
+    ui.html(
+        f'<div class="tm-muted" style="font-size:12px">A {period_word} below 30 sales '
+        "carries the low-sample tag.</div>"
     )
 
 # --- The twelve communes ---------------------------------------------------------
 comparison = data_access.read_or_stop(data_access.commune_comparison, segment, window, window_end)
-with st.container(border=True):
-    st.subheader(f"The twelve communes · {plural} · median € per m²")
-    st.caption(
-        f"{view.short_date(stats.window_start)} to {view.short_date(stats.window_end)}, the "
-        f"same window for every commune. {commune_name} in navy. Outlined bars: fewer "
-        "than 30 sales."
+with st.container(key="panel-communes"):
+    st.subheader(
+        f"The twelve communes · {plural} · median €/m², "
+        f"{view.window_period(stats.window_start, stats.window_end)}",
+        anchor=False,
     )
-    if bool(comparison["median_price_per_m2"].notna().any()):
-        st.altair_chart(
-            view.comparison_chart(comparison, commune),
-            alt=f"Median price per m² of {plural} in the twelve communes over the same window.",
-        )
+    ui.html(view.communes_html(comparison, commune))
     missing = view.communes_without_sales(comparison)
-    if missing:
-        st.caption("No sale in this window: " + ", ".join(missing) + ".")
+    ui.html(
+        f'<div class="tm-muted" style="font-size:12px">Selected commune in navy, the others '
+        f"in grey. Each bar uses the same {window}-month window, ending on the latest sale "
+        "in the chosen period."
+        + (" No sale in this window: " + ", ".join(missing) + "." if missing else "")
+        + "</div>"
+    )

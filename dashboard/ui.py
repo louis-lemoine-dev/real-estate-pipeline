@@ -1,0 +1,328 @@
+"""The look shared by every page: white panels, cards, pills and the sidebar footer.
+
+Streamlit's theme (.streamlit/config.toml) has no setting for the background of a
+card or a panel, and the approved design (Claude Design canvas "Toulon Market
+Dashboard") puts every card and panel in white on the cream page. So one small
+stylesheet is injected once per run by app.py. It only targets Streamlit's
+stable hooks: the class a keyed container gets (`key="panel-…"` gives
+`.st-key-panel-…`) and the metric card's `data-testid`. Everything else here
+builds small HTML pieces as plain strings, so they are tested without an app.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from html import escape
+from urllib.parse import quote
+
+import pandas as pd
+import streamlit as st
+from theme import BORDER, MUTED, TEXT
+
+WHITE = "#FFFFFF"
+BEIGE = "#F3EEE6"
+GRID = "#F0EAE0"  # the faint gridlines and tracks of the design
+SHADOW = "0 1px 3px rgba(80,60,40,.05)"
+AMBER_BORDER = "#E9D49A"  # the banner's border in the design
+
+# Charts as in the design: faint gridlines, small muted labels, no axis line or
+# ticks, on white (Streamlit would otherwise paint the page colour behind them).
+AXIS_STYLE = {
+    "gridColor": GRID,
+    "labelColor": MUTED,
+    "labelFontSize": 12,
+    "domain": False,
+    "ticks": False,
+}
+
+# Containers get these key prefixes: `st.container(key=f"{PANEL}types")`.
+PANEL = "panel-"
+NOTE = "note-"
+
+GLOBAL_CSS = f"""
+<style>
+[class*="st-key-{PANEL}"], [data-testid="stMetric"] {{
+  background: {WHITE};
+  border: 1px solid {BORDER};
+  border-radius: 14px;
+  box-shadow: {SHADOW};
+}}
+[class*="st-key-{PANEL}"], [class*="st-key-{NOTE}"] {{
+  padding: 22px 24px;
+  gap: 12px;
+}}
+/* A panel's title starts at the panel's padding, as designed. */
+[class*="st-key-{PANEL}"] [data-testid="stHeading"] h3,
+[class*="st-key-{NOTE}"] [data-testid="stHeading"] h3 {{
+  padding: 0 !important;
+}}
+/* Prose in a beige note panel: 14px, as designed. */
+[class*="st-key-{NOTE}"] [data-testid="stMarkdownContainer"] p {{
+  font-size: 14px;
+  line-height: 1.6;
+}}
+/* Warning banner as in the design: thin amber border, 14px text. */
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {{
+  border: 1px solid {AMBER_BORDER};
+  border-radius: 12px;
+  padding: 13px 16px;
+}}
+[data-testid="stAlertContentWarning"] [data-testid="stMarkdownContainer"],
+[data-testid="stAlertContentWarning"] [data-testid="stMarkdownContainer"] * {{
+  font-size: 14px;
+  line-height: 1.5;
+}}
+[class*="st-key-{NOTE}"] {{
+  background: {BEIGE};
+  border: 1px solid {BORDER};
+  border-radius: 14px;
+}}
+/* Page layout from the design: content starts 34px from the top, 40px side
+   margins and 22px between sections (app.py runs every page inside the container
+   keyed "page"). At most 1,360px wide: the canvas says 1,140px, widened (agreed with
+   Louis, 3 Dec 2026) so the charts use more of a wide screen. */
+[data-testid="stMainBlockContainer"] {{
+  padding: 34px 40px 48px !important;
+  max-width: 1360px !important;
+  margin-left: 0 !important;
+  box-sizing: border-box;
+}}
+/* Streamlit gives every markdown block a -16px bottom margin to cancel the space
+   under its last paragraph. HTML blocks have no paragraph, so they were pulled 16px
+   into the next element (cards touching the panel below). Cancel both instead. */
+[data-testid="stMarkdownContainer"] {{
+  margin-bottom: 0 !important;
+}}
+[data-testid="stMarkdownContainer"] > :last-child {{
+  margin-bottom: 0;
+}}
+.st-key-page {{
+  gap: 22px;
+}}
+[data-testid="stHeading"] h1 {{
+  padding: 0 !important;
+  font-size: 32px;
+  letter-spacing: -.02em;
+}}
+.tm-subtitle {{
+  margin-top: -16px;  /* 6px under the title, as designed, instead of the 22px gap */
+  font-size: 15px;
+  color: {MUTED};
+}}
+.tm-card {{
+  background: {WHITE};
+  border: 1px solid {BORDER};
+  border-radius: 14px;
+  box-shadow: {SHADOW};
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  box-sizing: border-box;
+}}
+.tm-lbl, .tm-sub, .tm-muted {{ font-size: 13px; color: {MUTED}; }}
+.tm-val {{ font-size: 30px; font-weight: 600; letter-spacing: -.01em; color: {TEXT}; }}
+.tm-gap {{
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: {BEIGE};
+  font-size: 14px;
+  font-weight: 600;
+  color: {TEXT};
+  white-space: nowrap;
+}}
+.tm-gap.tm-muted-gap {{ color: {MUTED}; font-weight: 500; }}
+/* Page menu, as in the design: dark text; the current page on a white pill. */
+[data-testid="stSidebarNav"] [data-testid="stSidebarNavLink"] {{
+  border-radius: 10px;
+}}
+[data-testid="stSidebarNav"] [data-testid="stSidebarNavLink"] * {{
+  color: {TEXT};
+}}
+[data-testid="stSidebarNav"] [data-testid="stSidebarNavLink"][aria-current="page"] {{
+  background: {WHITE};
+  box-shadow: 0 1px 3px rgba(80,60,40,.12);
+}}
+[data-testid="stSidebarNav"] [data-testid="stSidebarNavLink"][aria-current="page"] span {{
+  font-weight: 600;
+}}
+/* Small amber tag (low sample), as in the design. */
+.tm-chip {{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #FFF4D6;
+  color: #3D2E00;
+  border: 1px solid {AMBER_BORDER};
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}}
+/* Plain table, as in the design: muted small headers, faint row lines. */
+/* The sales table scrolls inside a fixed height, so its panel ends where the trend
+   chart's panel ends, however many years or quarters there are. */
+.tm-table-scroll {{ max-height: 282px; overflow-y: auto; }}
+.tm-table-scroll thead th {{ position: sticky; top: 0; background: {WHITE} !important; }}
+.tm-table {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
+/* Streamlit's markdown draws a box around every cell: keep only the row lines. */
+[data-testid="stMarkdownContainer"] .tm-table th,
+[data-testid="stMarkdownContainer"] .tm-table td {{
+  border: none;
+  background: transparent;
+}}
+[data-testid="stMarkdownContainer"] .tm-table th {{
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: {MUTED};
+  padding: 0 8px 8px;
+  border-bottom: 1px solid {BORDER};
+}}
+[data-testid="stMarkdownContainer"] .tm-table td {{
+  padding: 9px 8px;
+  border-bottom: 1px solid {GRID};
+}}
+[data-testid="stMarkdownContainer"] .tm-table .tm-num {{ text-align: right; }}
+/* Key-figure cards in a row all take the height of the tallest, as designed. */
+[data-testid="stHorizontalBlock"]:has(.tm-card) {{ align-items: stretch; }}
+[data-testid="stColumn"]:has(.tm-card) [data-testid="stVerticalBlock"],
+[data-testid="stElementContainer"]:has(.tm-card),
+[data-testid="stElementContainer"]:has(.tm-card) [data-testid="stMarkdown"],
+[data-testid="stElementContainer"]:has(.tm-card) [data-testid="stMarkdown"] > div,
+[data-testid="stElementContainer"]:has(.tm-card) [data-testid="stMarkdownContainer"] {{
+  height: 100%;
+}}
+/* Sidebar: 14px controls, and the data sources pinned to the bottom, as designed. */
+[data-testid="stSidebar"] [data-baseweb="select"] * {{ font-size: 14px; }}
+[data-testid="stSidebar"] {{ min-width: 330px !important; max-width: 330px !important; }}
+/* Equal 20px margins left and right of the filters in every browser. Streamlit
+   reserves the scrollbar's room with scrollbar-gutter, which Safari ignores: with
+   classic scrollbars, Safari put the bar on the right only and shifted the filters
+   left. Fixed padding, and a hidden bar (it still scrolls), keep them centred. */
+[data-testid="stSidebarContent"] {{
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding-left: 20px !important;
+  padding-right: 20px !important;
+  scrollbar-gutter: auto !important;
+  scrollbar-width: none;
+}}
+[data-testid="stSidebarContent"]::-webkit-scrollbar {{ display: none; }}
+[data-testid="stSidebarUserContent"] {{ flex: 1; display: flex; flex-direction: column; }}
+[data-testid="stSidebarUserContent"] > div {{ flex: 1; display: flex; flex-direction: column; }}
+[data-testid="stSidebarUserContent"] > div > [data-testid="stVerticalBlock"] {{ flex: 1; }}
+[data-testid="stSidebarUserContent"] [data-testid="stElementContainer"]:has(.tm-footer) {{
+  margin-top: auto;
+}}
+.tm-footer {{ font-size: 12px; line-height: 1.6; color: {MUTED}; }}
+</style>
+"""
+
+
+# The design's own menu icons (24 x 24, 1.8 stroke), copied from the canvas sidebar.
+# Streamlit's menu only takes Material icons, so these are painted over its icon spot.
+NAV_ICONS = {
+    "Sold prices": '<path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-7"/>',
+    "Asking prices": '<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
+    "Asking versus sold": '<path d="M7 4v16M17 4v16"/><path d="M3 8l4-4 4 4M13 16l4 4 4-4"/>',
+    "Check a price": (
+        '<rect x="5" y="3" width="14" height="18" rx="2"/>'
+        '<path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>'
+    ),
+    "Opportunities": '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+}
+
+
+def icon_data_uri(shapes: str) -> str:
+    """A stroke icon as an SVG data URI, black on transparent (used as a mask)."""
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        'stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        f"{shapes}</svg>"
+    )
+    return "data:image/svg+xml," + quote(svg)
+
+
+def nav_icon_css(page_titles: list[str]) -> str:
+    """One rule per menu item, in menu order: hide Streamlit's glyph and paint the
+    design's icon in its place, in the text colour."""
+    rules = [
+        f"""[data-testid="stSidebarNavItems"] > :nth-child({position})
+  [data-testid="stIconMaterial"] {{
+  font-size: 0 !important;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  background-color: {TEXT};
+  -webkit-mask: url("{icon_data_uri(NAV_ICONS[title])}") center / contain no-repeat;
+  mask: url("{icon_data_uri(NAV_ICONS[title])}") center / contain no-repeat;
+}}"""
+        for position, title in enumerate(page_titles, start=1)
+    ]
+    return "<style>\n" + "\n".join(rules) + "\n</style>"
+
+
+def inject_global_css(page_titles: list[str]) -> None:
+    """Add the shared stylesheet and the menu icons for the pages, in menu order
+    (st.html with only a <style> takes no space)."""
+    st.html(GLOBAL_CSS + nav_icon_css(page_titles))
+
+
+# The container every page runs in (see app.py); its key gives the 22px gaps.
+PAGE = "page"
+
+
+def html(markup: str) -> None:
+    """Show a piece of HTML built by the helpers below. Markdown, not st.html: st.html
+    cleans out SVG drawings (dot rows, range bars, legend symbols)."""
+    st.markdown(markup, unsafe_allow_html=True)
+
+
+def page_header(title: str, subtitle: str) -> None:
+    """The page title with its subtitle just under it, as in the design."""
+    st.title(title, anchor=False)
+    html(f'<div class="tm-subtitle">{escape(subtitle)}</div>')
+
+
+def card_html(
+    label: str, value: str, sub: str = "", color: str | None = None, small: bool = False
+) -> str:
+    """A key-figure card: small muted label, big value (optionally coloured, or smaller
+    for a long value such as a range), muted sub-line."""
+    styles = ([f"color:{color}"] if color else []) + (
+        ["font-size:24px", "padding-top:6px"] if small else []
+    )
+    style = f' style="{";".join(styles)}"' if styles else ""
+    sub_line = f'<div class="tm-sub">{escape(sub)}</div>' if sub else ""
+    return (
+        f'<div class="tm-card"><div class="tm-lbl">{escape(label)}</div>'
+        f'<div class="tm-val"{style}>{escape(value)}</div>{sub_line}</div>'
+    )
+
+
+def gap_pill_html(text: str, muted: bool = False) -> str:
+    """The grey pill that holds a gap ("+15.2 %"); muted when there is no gap to show."""
+    extra = " tm-muted-gap" if muted else ""
+    return f'<span class="tm-gap{extra}">{escape(text)}</span>'
+
+
+def _short(value: date) -> str:
+    return f"{value.day} {value:%b %Y}"
+
+
+def sidebar_footer_html(latest_sale: date, listings_as_of: pd.Timestamp | None) -> str:
+    """Where the data comes from, as at the bottom of the design's sidebar."""
+    listings = (
+        "Listings: ParuVendu, none recorded yet."
+        if listings_as_of is None
+        else f"Listings: ParuVendu, as of {_short(listings_as_of)}."
+    )
+    return (
+        f'<div class="tm-footer">Sold prices: DVF, resales only, data up to '
+        f"{_short(latest_sale)}.<br>{listings}</div>"
+    )

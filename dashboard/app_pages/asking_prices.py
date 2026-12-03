@@ -9,7 +9,7 @@ import asking_view as view
 import data_access
 import sold_view
 import streamlit as st
-from theme import TERRACOTTA
+import ui
 
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 
@@ -72,91 +72,53 @@ st.caption(
     f"What sellers ask on ParuVendu per m², live listings{as_of}. Asking prices, "
     "not sale prices." + (f" Filtered: {filters}." if filters else "")
 )
-st.warning(
-    "Only about 140 Toulon results can be reached and the list shifts between runs, "
-    'so a listing can drop out of view without being sold. "Live" means "not '
-    'marked gone".',
-    icon=":material/warning:",
-    title="Live does not mean still for sale",
-)
+st.warning(view.LIVE_BANNER_TEXT, icon=":material/warning:", title=view.LIVE_BANNER_TITLE)
 
 # --- One card per property type ----------------------------------------------------
-shown: list[view.SegmentFigures] = []
-cards = st.columns(len(sold_view.SEGMENT_LABELS))
-for column, (name, plural) in zip(cards, sold_view.SEGMENT_PLURALS.items(), strict=True):
-    figures = view.segment_figures(stats, commune, name)
-    with column.container(border=True, height="stretch"):
-        st.markdown(f"**{plural.capitalize()}**")
-        if figures is None:
-            st.caption(f"No live {plural} listed in {commune_name} yet.")
-            continue
-        shown.append(figures)
-        st.markdown(
-            f'### :color[{sold_view.euros(figures.median)}]{{foreground="{TERRACOTTA}"}} per m²'
-        )
-        st.caption(
-            "Median asking price. Typical range (25th–75th pct): "
-            f"{sold_view.euro_range(figures.q25, figures.q75)}."
-        )
-        if figures.median is not None:
-            st.altair_chart(
-                view.range_chart(figures),
-                alt=f"Asking price per m² of {plural} in {commune_name}: middle half of "
-                "the listings as a bar, the median as a square.",
-            )
-        small = st.columns(3)
-        small[0].markdown(f"**{figures.live_count}**  \nlive listings")
-        small[1].markdown(f"**{figures.with_surface_count}**  \nwith a surface (sample)")
-        small[2].markdown(f"**{figures.listings_with_price_drop}**  \nwith a price drop")
-        if figures.low_sample:
-            st.badge(
-                f"Low sample ({view.listings_word(figures.with_surface_count)})",
-                icon=":material/warning:",
-                color="orange",
-                help="Fewer than 30 listings with a surface: the figures are shown, but "
-                "they move a lot from one listing to the next.",
-            )
+segments = list(sold_view.SEGMENT_PLURALS.items())
+all_figures = {name: view.segment_figures(stats, commune, name) for name, _ in segments}
+shown = [figures for figures in all_figures.values() if figures is not None]
+scale = view.card_scale(shown)  # one scale for both cards, so they compare at a glance
+cards = st.columns(len(segments))
+for column, (name, plural) in zip(cards, segments, strict=True):
+    with column.container(key=f"panel-{name}", height="stretch"):
+        ui.html(view.type_card_html(all_figures[name], plural, commune_name, scale))
 
 # --- Month by month ----------------------------------------------------------------
 plural = sold_view.SEGMENT_PLURALS[segment]
 history = data_access.read_or_stop(data_access.asking_history, commune, segment, rooms, dpe)
-if history.empty:
-    collecting = "No listing seen yet for this commune and type."
-else:
-    collecting = (
-        f"Collecting since {view.month_label(history['month_start'].iloc[0])}: one point "
-        "per month, filling as the scraper runs."
-    )
+badge = view.collecting_badge(history)
+nothing_yet = '<div class="tm-muted">No listing seen yet for this commune and type.</div>'
 left, right = st.columns(2)
-with left.container(border=True):
-    st.subheader(f"Live {plural}, by month")
-    if not history.empty:
+with left.container(key="panel-count-months", height="stretch"):
+    ui.html(view.chart_header_html("Live listings, month by month", badge))
+    if history.empty:
+        ui.html(nothing_yet)
+    else:
         st.altair_chart(
             view.listings_count_chart(history),
-            alt=f"Number of {plural} listings seen in {commune_name} each month.",
+            alt=f"Number of {plural} listings seen in {commune_name} each month, over the "
+            "last twelve months.",
         )
-    st.caption(collecting + " A listing counts in every month it was seen.")
-with right.container(border=True):
-    st.subheader("Median asking price per m², by month")
+        ui.html(f'<div class="tm-muted">{view.count_caption(history, plural, commune_name)}</div>')
+with right.container(key="panel-median-months", height="stretch"):
+    ui.html(view.chart_header_html("Median asking price, month by month", badge))
     if view.has_median(history):
         st.altair_chart(
             view.median_month_chart(history),
             alt=f"Median asking price per m² of {plural} in {commune_name} each month, "
             "with the middle half of the listings.",
         )
-        st.caption(
-            collecting + " Hollow squares: fewer than 30 listings with a surface. The price "
-            "is the one at the end of each month."
-        )
+        ui.html(f'<div class="tm-muted">{view.median_caption(history, plural)}</div>')
     else:
-        st.caption(collecting)
+        ui.html(nothing_yet)
 
 # --- Price drops and what is not counted -------------------------------------------
 left, right = st.columns(2)
-with left.container(border=True, height="stretch"):
+with left.container(key="panel-drops", height="stretch"):
     st.subheader("Price drops")
     st.markdown(view.price_drop_text(shown))
     st.caption("A drop is a lower price seen on a later run. Rises are not counted.")
-with right.container(border=True, height="stretch"):
+with right.container(key="panel-not-counted", height="stretch"):
     st.subheader("What is not counted")
     st.markdown("\n".join(f"- {line}" for line in view.not_counted_lines(stats, shown)))

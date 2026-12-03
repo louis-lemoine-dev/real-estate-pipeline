@@ -7,6 +7,7 @@ built through the real analysis functions, so no test touches a database.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
@@ -154,12 +155,38 @@ def test_period_label_for_years_and_quarters():
     assert view.period_label(_timestamp("2025-04-01"), "quarter") == "Q2 2025"
 
 
-def test_trend_table_is_newest_first_and_names_low_samples():
-    table = view.trend_table(_trend((date(2024, 5, 1), 2000.0), (date(2025, 5, 1), 3000.0)), "year")
+def test_sales_table_is_newest_first_with_a_low_sample_tag():
+    html = view.sales_table_html(
+        _trend((date(2024, 5, 1), 2000.0), (date(2025, 5, 1), 3000.0)), "year"
+    )
 
-    assert table["Period"].tolist() == ["2025", "2024"]
-    assert table["Median €/m²"].tolist() == [3000.0, 2000.0]
-    assert table["Note"].tolist() == ["Low sample", "Low sample"]
+    assert html.index("<td>2025") < html.index("<td>2024")
+    assert '<td class="tm-num">3,000</td>' in html and '<td class="tm-num">2,000</td>' in html
+    assert html.count('<span class="tm-chip">Low sample</span>') == 2  # one sale each
+    assert '<th scope="col">Year</th>' in html
+    assert "tm-table-scroll" in html  # scrolls, so its panel matches the chart's
+
+
+def test_quarterly_sales_table_scrolls():
+    html = view.sales_table_html(_trend((date(2025, 5, 1), 3000.0), period="quarter"), "quarter")
+    assert '<th scope="col">Quarter</th>' in html and "tm-table-scroll" in html
+
+
+def test_card_sub_lines():
+    assert view.window_dates(date(2025, 1, 1), LATEST) == "1 Jan – 31 Dec 2025"
+    assert view.window_dates(date(2024, 7, 1), date(2025, 6, 30)) == "1 Jul 2024 – 30 Jun 2025"
+    assert view.sample_sub(2582, False) == "Above the 30-sale threshold"
+    assert view.sample_sub(27, True) == "Below the 30-sale threshold: low sample"
+    assert view.sample_sub(0, True) == "No sale in this window"
+
+
+def test_change_sub_names_both_medians_and_the_change_since_the_first_year():
+    yearly = _trend(
+        (date(2014, 5, 1), 2151.0), (date(2024, 5, 1), 2609.0), (date(2025, 5, 1), 2692.0)
+    )
+    change = view.year_change(yearly)
+    assert change is not None
+    assert view.change_sub(change) == "2,609 → 2,692 € · +25.2 % since 2014"
 
 
 def test_line_runs_restart_after_a_period_without_sales():
@@ -172,28 +199,57 @@ def test_line_runs_restart_after_a_period_without_sales():
     assert runs[0] == runs[1] != runs[2]
 
 
-def test_trend_chart_draws_band_line_and_both_kinds_of_points_in_navy():
-    spec = view.trend_chart(_trend((date(2025, 5, 1), 3000.0)), "year").to_dict()
+def test_trend_chart_draws_band_line_points_and_end_labels_on_white():
+    spec = view.trend_chart(
+        _trend((date(2024, 5, 1), 2900.0), (date(2025, 5, 1), 3000.0)), "year"
+    ).to_dict()
 
-    layers = spec["layer"]
-    assert [layer["mark"]["type"] for layer in layers] == ["area", "line", "circle", "point"]
-    assert all(layer["mark"]["color"] == NAVY for layer in layers)
-    assert layers[3]["mark"]["filled"] is False  # low-sample points are hollow
-    assert layers[2]["transform"] == [{"filter": "!datum.low_sample"}]
-    assert layers[3]["transform"] == [{"filter": "datum.low_sample"}]
+    band, line, solid, hollow, q75, q25, median = spec["layer"]
+    assert [layer["mark"]["type"] for layer in (band, line, solid, hollow)] == [
+        "area",
+        "line",
+        "point",
+        "point",
+    ]
+    assert band["mark"]["opacity"] == 0.10 and band["mark"]["color"] == NAVY
+    assert solid["mark"]["filled"] is True and hollow["mark"]["filled"] is False
+    assert solid["transform"] == [{"filter": "!datum.low_sample"}]
+    assert hollow["transform"] == [{"filter": "datum.low_sample"}]
+    assert [layer["encoding"]["text"]["field"] for layer in (q75, q25, median)] == [
+        "q75_price_per_m2",
+        "q25_price_per_m2",
+        "median_price_per_m2",
+    ]
+    assert median["mark"]["color"] == NAVY and median["mark"]["fontWeight"] == 600
+    assert spec["config"]["background"] == "#FFFFFF"  # never beige inside a white panel
+    axis = band["encoding"]["x"]["axis"]
+    assert axis["values"] == ["2024-01-01T00:00:00", "2025-01-01T00:00:00"]
+    assert "'%y'" in axis["labelExpr"]  # middle years short: "15", "16"…
 
 
-def test_comparison_chart_colours_the_selected_commune_and_outlines_low_samples():
-    comparison = _comparison(**{TOULON: (2692.0, 2582), HYERES: (3500.0, 12)})
+def test_trend_legend_says_when_there_is_no_low_sample():
+    trend = _trend(*[(date(2025, 5, 1), 3000.0)] * 31)
+    assert "Low sample (hollow): none for Toulon" in view.trend_legend_html(trend, "Toulon", "year")
+    thin = _trend((date(2025, 5, 1), 3000.0))
+    assert "Low sample (hollow): 1 year" in view.trend_legend_html(thin, "Toulon", "year")
+    two = _trend((date(2024, 5, 1), 3000.0), (date(2025, 5, 1), 3000.0), period="quarter")
+    assert "2 quarters" in view.trend_legend_html(two, "Toulon", "quarter")
 
-    spec = view.comparison_chart(comparison, TOULON).to_dict()
 
-    filled, outlined, _labels = spec["layer"]
-    colour = filled["encoding"]["color"]
-    assert colour["condition"]["value"] == NAVY
-    assert colour["value"] == GREY_BAR
-    assert outlined["mark"]["fillOpacity"] == 0
-    assert outlined["transform"] == [{"filter": "datum.low_sample"}]
+def test_communes_are_sorted_with_the_selected_in_navy_and_low_samples_tagged():
+    comparison = _comparison(
+        **{TOULON: (2692.0, 2582), HYERES: (3500.0, 12), SAINT_MANDRIER: (5000.0, 300)}
+    )
+
+    html = view.communes_html(comparison, TOULON)
+
+    assert html.index("Saint-Mandrier") < html.index("Hyères") < html.index("Toulon")
+    assert "width:100.0%;background:" + GREY_BAR in html  # the highest bar is full width
+    assert f"width:53.8%;background:{NAVY}" in html  # Toulon, 2,692 / 5,000
+    assert f'font-weight:600;color:{NAVY}">Toulon</span>' in html
+    assert f'font-weight:600;color:{NAVY}">2,692 €</span>' in html
+    assert "border:2px dashed" in html and ">Low sample</span>" in html  # Hyères, 12 sales
+    assert "3,500 €</span>" not in html  # the tag replaces the value
 
 
 def test_communes_without_sales_are_named_and_left_out_of_the_bars():
@@ -244,12 +300,25 @@ def run_page() -> AppTest:
     return AppTest.from_file(APP, default_timeout=30).run()
 
 
-def _metrics(app: AppTest) -> dict[str, str]:
-    return {metric.label: metric.value for metric in app.metric}
+CARD = re.compile(
+    r'<div class="tm-lbl">(.*?)</div><div class="tm-val"(?: style="[^"]*")?>(.*?)</div>'
+    r'(?:<div class="tm-sub">(.*?)</div>)?'
+)
+
+
+def _cards(app: AppTest) -> dict[str, tuple[str, str | None]]:
+    """Label -> (value, sub-line) of each key-figure card."""
+    cards = {}
+    for item in app.main.markdown:
+        match = CARD.search(item.value)
+        if match:
+            label, value, sub = match.groups()
+            cards[label] = (value, sub)
+    return cards
 
 
 def _low_sample_badges(app: AppTest) -> list[str]:
-    return [item.value for item in app.markdown if "Low sample" in item.value]
+    return [item.value for item in app.markdown if re.search(r"Low sample \(\d", item.value)]
 
 
 def test_page_opens_on_toulon_apartments_with_the_key_figures(fake_data):
@@ -257,11 +326,11 @@ def test_page_opens_on_toulon_apartments_with_the_key_figures(fake_data):
 
     assert not app.exception
     assert app.title[0].value == "Sold prices · Toulon apartments"
-    assert _metrics(app) == {
-        "Median price per m²": "2,692 €",
-        "Typical range (25th–75th pct)": "2,123 – 3,415 €",
-        "Sales behind these figures": "2,582",
-        "Change vs 2024": "+3.2 %",
+    assert _cards(app) == {
+        "Median price per m²": ("2,692 €", "1 Jan – 31 Dec 2025"),
+        "Typical range (25th–75th pct)": ("2,123 – 3,415 €", "Half of the sales fall here"),
+        "Sales behind these figures": ("2,582", "Above the 30-sale threshold"),
+        "Change vs 2024": ("+3.2 %", "2,609 → 2,692 €"),
     }
     assert not _low_sample_badges(app)
     assert fake_data["comparables"] == [(TOULON, "apartment", 12, LATEST)]
@@ -271,9 +340,11 @@ def test_page_opens_on_toulon_apartments_with_the_key_figures(fake_data):
 def test_the_filters_reach_the_readers(fake_data):
     app = run_page()
     app.selectbox(key="sold_commune").set_value(SAINT_MANDRIER)
-    app.button_group(key="sold_segment").set_value("house")
-    app.button_group(key="sold_window").set_value(24)
-    app.select_slider(key="sold_years").set_value((2018, 2023))
+    app.selectbox(key="sold_segment").set_value("house")
+    app.selectbox(key="sold_window").set_value(24)
+    app.selectbox(key="sold_from").set_value(2018)
+    app.run()
+    app.selectbox(key="sold_to").set_value(2023)
     app.run()
 
     assert not app.exception
@@ -285,13 +356,13 @@ def test_the_filters_reach_the_readers(fake_data):
 
 def test_quarterly_trend_also_reads_the_yearly_trend_for_the_change_card(fake_data):
     app = run_page()
-    app.button_group(key="sold_period").set_value("quarter")
+    app.selectbox(key="sold_period").set_value("quarter")
     app.run()
 
     assert not app.exception
     periods = [call[2] for call in fake_data["trend"][-2:]]
     assert periods == ["quarter", "year"]
-    assert "Change vs 2024" in _metrics(app)
+    assert "Change vs 2024" in _cards(app)
 
 
 def test_low_sample_badge_appears_under_thirty_sales(fake_data):
@@ -312,4 +383,4 @@ def test_page_says_so_and_stops_when_the_database_is_down(fake_data, monkeypatch
 
     assert not app.exception
     assert data_access.DATABASE_UNREACHABLE_MESSAGE in [w.value for w in app.warning]
-    assert not app.metric  # nothing below the failed read is drawn
+    assert not _cards(app)  # nothing below the failed read is drawn
