@@ -197,6 +197,14 @@ GLOBAL_CSS = f"""
   border-bottom: 1px solid {GRID};
 }}
 [data-testid="stMarkdownContainer"] .tm-table .tm-num {{ text-align: right; }}
+/* The listings table (Opportunities): the design's roomier cells and 12px headers, and a
+   taller scroll area (about 15 rows) so a long list keeps the page short. */
+.tm-table-tall {{ max-height: 700px; }}
+.st-key-{PANEL}listings {{ padding: 10px 14px 8px; gap: 4px; }}
+.st-key-{PANEL}how, .st-key-{PANEL}later {{ gap: 6px; }}
+[data-testid="stMarkdownContainer"] .tm-table-roomy th {{ font-size: 12px; padding: 10px 12px; }}
+[data-testid="stMarkdownContainer"] .tm-table-roomy td {{ padding: 13px 12px; }}
+[data-testid="stMarkdownContainer"] .tm-table-roomy a {{ color: {NAVY}; }}
 /* Key-figure cards in a row all take the height of the tallest, as designed. */
 [data-testid="stHorizontalBlock"]:has(.tm-card) {{ align-items: stretch; }}
 [data-testid="stColumn"]:has(.tm-card) [data-testid="stVerticalBlock"],
@@ -261,7 +269,9 @@ GLOBAL_CSS = f"""
 /* The smaller switch in a panel header ("Total price / Per m²"). */
 [class*="st-key-{PILL}"][class*="-small"] [role="radio"] {{ padding: 6px 14px; min-height: 34px; }}
 [class*="st-key-{PILL}"][class*="-small"] [role="radio"] p {{ font-size: 13px; }}
-[class*="st-key-{PILL}"][class*="-small"] {{ align-items: flex-end; }}
+/* It sits at the top right of its panel, as designed: the switch is only as wide as
+   its options, so an automatic left margin pushes it to the right edge of its column. */
+[class*="st-key-{PILL}"][class*="-small"] {{ margin-left: auto; }}
 /* Form fields, as in the design: white, a thin warm border, 10px corners, 14px text, and
    no step buttons on the number boxes. */
 [class*="st-key-{PANEL}{FORM}"] [data-testid="stSelectbox"] [role="group"],
@@ -282,7 +292,9 @@ GLOBAL_CSS = f"""
   font-weight: 500;
 }}
 [class*="st-key-{PANEL}{FORM}"] [data-testid="stNumberInputStepDown"],
-[class*="st-key-{PANEL}{FORM}"] [data-testid="stNumberInputStepUp"] {{ display: none; }}
+[class*="st-key-{PANEL}{FORM}"] [data-testid="stNumberInputStepUp"],
+[data-testid="stSidebar"] [data-testid="stNumberInputStepDown"],
+[data-testid="stSidebar"] [data-testid="stNumberInputStepUp"] {{ display: none; }}
 </style>
 """
 
