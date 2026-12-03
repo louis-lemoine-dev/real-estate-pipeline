@@ -269,7 +269,9 @@ GLOBAL_CSS = f"""
 /* The smaller switch in a panel header ("Total price / Per m²"). */
 [class*="st-key-{PILL}"][class*="-small"] [role="radio"] {{ padding: 6px 14px; min-height: 34px; }}
 [class*="st-key-{PILL}"][class*="-small"] [role="radio"] p {{ font-size: 13px; }}
-[class*="st-key-{PILL}"][class*="-small"] {{ align-items: flex-end; }}
+/* It sits at the top right of its panel, as designed: the switch is only as wide as
+   its options, so an automatic left margin pushes it to the right edge of its column. */
+[class*="st-key-{PILL}"][class*="-small"] {{ margin-left: auto; }}
 /* Form fields, as in the design: white, a thin warm border, 10px corners, 14px text, and
    no step buttons on the number boxes. */
 [class*="st-key-{PANEL}{FORM}"] [data-testid="stSelectbox"] [role="group"],
