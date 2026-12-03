@@ -199,7 +199,20 @@ GLOBAL_CSS = f"""
 /* Sidebar: 14px controls, and the data sources pinned to the bottom, as designed. */
 [data-testid="stSidebar"] [data-baseweb="select"] * {{ font-size: 14px; }}
 [data-testid="stSidebar"] {{ min-width: 330px !important; max-width: 330px !important; }}
-[data-testid="stSidebarContent"] {{ display: flex; flex-direction: column; }}
+/* Equal 20px margins left and right of the filters in every browser. Streamlit
+   reserves the scrollbar's room with scrollbar-gutter, which Safari ignores: with
+   classic scrollbars, Safari put the bar on the right only and shifted the filters
+   left. Fixed padding, and a hidden bar (it still scrolls), keep them centred. */
+[data-testid="stSidebarContent"] {{
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding-left: 20px !important;
+  padding-right: 20px !important;
+  scrollbar-gutter: auto !important;
+  scrollbar-width: none;
+}}
+[data-testid="stSidebarContent"]::-webkit-scrollbar {{ display: none; }}
 [data-testid="stSidebarUserContent"] {{ flex: 1; display: flex; flex-direction: column; }}
 [data-testid="stSidebarUserContent"] > div {{ flex: 1; display: flex; flex-direction: column; }}
 [data-testid="stSidebarUserContent"] > div > [data-testid="stVerticalBlock"] {{ flex: 1; }}
