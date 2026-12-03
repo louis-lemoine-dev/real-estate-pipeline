@@ -4,6 +4,9 @@ _Last updated: 3 December 2026. Items resolved since the 3 November version are 
 
 ## Open
 
+### New since 3 December 2026 (4.2.8, Opportunities)
+- **Many listings shown as live are no longer on ParuVendu** (Louis, checking the page on 3 Dec 2026). The last scrape was on 20 Nov 2026, so nothing has marked them gone. A fresh run (`poetry run python scripts/scrape_paruvendu.py --max-pages 5`, a database write, Louis's go at that moment) would update them; daily runs are Phase 7. Until then the banner's "live is not still for sale" is literally true for a large part of the list.
+
 ### New since 3 December 2026 (4.2.7, Check a price)
 - **The range does not adjust for size.** Totals are the commune's per-m² figures times the surface (decided in the design), but small flats usually sell for more per m² than large ones, so for a studio or a very large property the range can sit off. The sold-price functions do not filter by surface today; Opportunities (4.2.8) needs a size filter anyway, so look at a surface band for Check a price then.
 - **A sidebar style rule probably no longer applies.** `ui.py` sets the sidebar drop-downs' text through `[data-baseweb="select"]`, but Streamlit 1.67 builds a selectbox as a react-aria "group" without that attribute (found while styling page 4). Not checked on pages 1 to 3: compare their sidebar text size with the design, and fix or remove the rule.
