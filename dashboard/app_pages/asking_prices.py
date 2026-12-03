@@ -9,6 +9,7 @@ import asking_view as view
 import data_access
 import sold_view
 import streamlit as st
+import ui
 
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 
@@ -89,36 +90,31 @@ for column, (name, plural) in zip(cards, segments, strict=True):
 # --- Month by month ----------------------------------------------------------------
 plural = sold_view.SEGMENT_PLURALS[segment]
 history = data_access.read_or_stop(data_access.asking_history, commune, segment, rooms, dpe)
-if history.empty:
-    collecting = "No listing seen yet for this commune and type."
-else:
-    collecting = (
-        f"Collecting since {view.month_label(history['month_start'].iloc[0])}: one point "
-        "per month, filling as the scraper runs."
-    )
+badge = view.collecting_badge(history)
+nothing_yet = '<div class="tm-muted">No listing seen yet for this commune and type.</div>'
 left, right = st.columns(2)
-with left.container(key="panel-count-months"):
-    st.subheader(f"Live {plural}, by month")
-    if not history.empty:
+with left.container(key="panel-count-months", height="stretch"):
+    ui.html(view.chart_header_html("Live listings, month by month", badge))
+    if history.empty:
+        ui.html(nothing_yet)
+    else:
         st.altair_chart(
             view.listings_count_chart(history),
-            alt=f"Number of {plural} listings seen in {commune_name} each month.",
+            alt=f"Number of {plural} listings seen in {commune_name} each month, over the "
+            "last twelve months.",
         )
-    st.caption(collecting + " A listing counts in every month it was seen.")
-with right.container(key="panel-median-months"):
-    st.subheader("Median asking price per m², by month")
+        ui.html(f'<div class="tm-muted">{view.count_caption(history, plural, commune_name)}</div>')
+with right.container(key="panel-median-months", height="stretch"):
+    ui.html(view.chart_header_html("Median asking price, month by month", badge))
     if view.has_median(history):
         st.altair_chart(
             view.median_month_chart(history),
             alt=f"Median asking price per m² of {plural} in {commune_name} each month, "
             "with the middle half of the listings.",
         )
-        st.caption(
-            collecting + " Hollow squares: fewer than 30 listings with a surface. The price "
-            "is the one at the end of each month."
-        )
+        ui.html(f'<div class="tm-muted">{view.median_caption(history, plural)}</div>')
     else:
-        st.caption(collecting)
+        ui.html(nothing_yet)
 
 # --- Price drops and what is not counted -------------------------------------------
 left, right = st.columns(2)

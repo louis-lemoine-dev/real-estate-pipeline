@@ -24,6 +24,16 @@ BEIGE = "#F3EEE6"
 GRID = "#F0EAE0"  # the faint gridlines and tracks of the design
 SHADOW = "0 1px 3px rgba(80,60,40,.05)"
 
+# Charts as in the design: faint gridlines, small muted labels, no axis line or
+# ticks, on white (Streamlit would otherwise paint the page colour behind them).
+AXIS_STYLE = {
+    "gridColor": GRID,
+    "labelColor": MUTED,
+    "labelFontSize": 12,
+    "domain": False,
+    "ticks": False,
+}
+
 # Containers get these key prefixes: `st.container(key=f"{PANEL}types")`.
 PANEL = "panel-"
 NOTE = "note-"

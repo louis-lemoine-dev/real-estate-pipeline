@@ -17,7 +17,7 @@ import pandas as pd
 from asking_view import listings_word
 from sold_view import SEGMENT_LABELS, percent, short_date
 from theme import GREY_BAR, MUTED, NAVY, TERRACOTTA
-from ui import BEIGE, GRID, gap_pill_html
+from ui import AXIS_STYLE, BEIGE, GRID, WHITE, gap_pill_html
 
 from real_estate_pipeline.analysis.comparison import AskingVsSold
 from real_estate_pipeline.analysis.market import _window_start
@@ -363,15 +363,8 @@ def monthly_caption(months: pd.DataFrame) -> str:
 _PLOT_HEIGHT = 260
 
 
-_AXIS_STYLE = {
-    "gridColor": GRID,
-    "labelColor": MUTED,
-    "labelFontSize": 12,
-    "domain": False,
-    "ticks": False,
-}
-_X_AXIS = alt.Axis(format="%b %Y", labelAngle=0, tickCount=8, **_AXIS_STYLE)
-_Y_AXIS = alt.Axis(format=",.0f", **_AXIS_STYLE)
+_X_AXIS = alt.Axis(format="%b %Y", labelAngle=0, tickCount=8, **AXIS_STYLE)
+_Y_AXIS = alt.Axis(format=",.0f", **AXIS_STYLE)
 
 
 def _x(field: str) -> alt.X:
@@ -440,5 +433,6 @@ def monthly_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
             shaded, zone_title, zone_detail, sold_line, sold_points, asking_points, asking_labels
         )
         .properties(height=_PLOT_HEIGHT)
+        .configure(background=WHITE)
         .configure_view(stroke=None)
     )

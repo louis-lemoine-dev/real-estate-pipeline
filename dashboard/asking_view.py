@@ -10,12 +10,13 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from html import escape
+from typing import cast
 
 import altair as alt
 import pandas as pd
 from sold_view import euros
 from theme import AMBER, MUTED, TERRACOTTA
-from ui import GRID
+from ui import AXIS_STYLE, BEIGE, GRID, WHITE
 
 from real_estate_pipeline.analysis.listings import DPE_LETTERS, ROOM_BUCKETS, ListingStats
 
@@ -267,33 +268,97 @@ def _months_frame(months: pd.DataFrame) -> pd.DataFrame:
     return data
 
 
-_MONTH_AXIS = alt.Axis(format="%b %Y", tickCount="month", labelAngle=0)
+# --- Month by month, as in the design ---------------------------------------------
+# The month axis follows the data ("Nov 2026" while there is one month). Only the
+# latest month carries its value, written beside its mark.
+
+_CHART_HEIGHT = 200
+_LABEL_COLOR = "#1F1B16"
 
 
-def listings_count_chart(months: pd.DataFrame) -> alt.Chart:
-    """Live listings per month, terracotta bars."""
-    data = _months_frame(months)
+def collecting_badge(months: pd.DataFrame) -> str | None:
+    """ "Collecting since Nov 2026" (the first month seen), or None with no data."""
+    if months.empty:
+        return None
+    return f"Collecting since {month_label(cast(pd.Timestamp, months['month_start'].min()))}"
+
+
+def chart_header_html(title: str, badge: str | None) -> str:
+    """A panel title with the grey "Collecting since" pill beside it (wraps when narrow)."""
+    pill = (
+        f'<span style="display:inline-block;padding:2px 9px;border-radius:999px;'
+        f'background:{BEIGE};font-size:12px;color:{MUTED};white-space:nowrap">'
+        f"{escape(badge)}</span>"
+        if badge
+        else ""
+    )
     return (
-        alt.Chart(data)
-        .mark_bar(color=TERRACOTTA, cornerRadiusEnd=4, size=28)
-        .encode(
-            x=alt.X("month_start:T", title=None, axis=_MONTH_AXIS),
-            y=alt.Y("listing_count:Q", title="Listings"),
-            tooltip=[
-                alt.Tooltip("label:N", title="Month"),
-                alt.Tooltip("listing_count:Q", title="Listings seen"),
-                alt.Tooltip("with_surface_count:Q", title="With a surface"),
-            ],
-        )
-        .properties(height=220)
+        '<div style="display:flex;justify-content:space-between;align-items:baseline;'
+        'gap:10px;flex-wrap:wrap">'
+        f'<div style="font-size:17px;font-weight:600">{escape(title)}</div>{pill}</div>'
     )
 
 
+def _month_x(months: pd.DataFrame) -> alt.X:
+    """The month axis: one label per month with data, "Nov 2026", as the data grows."""
+    return alt.X(
+        "month_start:T",
+        title=None,
+        axis=alt.Axis(
+            format="%b %Y",
+            tickCount="month",
+            labelAngle=0,
+            labelFontSize=11,
+            grid=False,
+            **{key: value for key, value in AXIS_STYLE.items() if key != "labelFontSize"},
+        ),
+    )
+
+
+def _y_axis(format_: str) -> alt.Axis:
+    return alt.Axis(
+        format=format_,
+        tickCount=4,
+        labelFontSize=11,
+        labelPadding=8,
+        **{key: value for key, value in AXIS_STYLE.items() if key != "labelFontSize"},
+    )
+
+
+def _white(chart: alt.LayerChart | alt.FacetChart) -> alt.LayerChart | alt.FacetChart:
+    return chart.configure(background=WHITE).configure_view(stroke=None)
+
+
+def listings_count_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
+    """Live listings per month: a terracotta line with dots, the latest value beside it."""
+    data = _months_frame(months)
+    x = _month_x(months)
+    y = alt.Y("listing_count:Q", title=None, scale=alt.Scale(zero=True), axis=_y_axis(",.0f"))
+    tooltip = [
+        alt.Tooltip("label:N", title="Month"),
+        alt.Tooltip("listing_count:Q", title="Listings seen"),
+        alt.Tooltip("with_surface_count:Q", title="With a surface"),
+    ]
+    base = alt.Chart(data).encode(x=x, y=y)
+    line = base.mark_line(color=TERRACOTTA, strokeWidth=2.5)
+    dots = base.mark_circle(color=TERRACOTTA, size=110, opacity=1).encode(tooltip=tooltip)
+    latest = (
+        base.transform_window(
+            rank="rank()", sort=[alt.SortField("month_start", order="descending")]
+        )
+        .transform_filter("datum.rank == 1")
+        .mark_text(align="right", dx=-10, dy=20, fontSize=12, fontWeight=600, color=_LABEL_COLOR)
+        .encode(text=alt.Text("listing_count:Q", format=",.0f"))
+    )
+    return _white(alt.layer(line, dots, latest).properties(height=_CHART_HEIGHT))
+
+
 def median_month_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
-    """Median asking price per month: terracotta squares (hollow when low sample),
-    joined by a line, with the 25th-75th band."""
+    """Median asking price per month: terracotta squares (hollow when low sample) joined
+    by a line, each on a pale pill from the 25th to the 75th percentile, and the latest
+    median written above its square."""
     data = _months_frame(months.loc[months["median_price_per_m2"].notna()])
-    x = alt.X("month_start:T", title=None, axis=_MONTH_AXIS)
+    x = _month_x(months)
     y_scale = alt.Scale(zero=False)
     tooltip = [
         alt.Tooltip("label:N", title="Month"),
@@ -304,21 +369,57 @@ def median_month_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
         alt.Tooltip("note:N", title="Note"),
     ]
     base = alt.Chart(data).encode(x=x)
-    band = base.mark_area(color=TERRACOTTA, opacity=0.12).encode(
-        y=alt.Y("q25_price_per_m2:Q", title="€ per m²", scale=y_scale), y2="q75_price_per_m2:Q"
+    median_y = alt.Y("median_price_per_m2:Q", title=None, scale=y_scale, axis=_y_axis(",.0f"))
+    band = base.mark_bar(color=TERRACOTTA, opacity=0.18, size=16, cornerRadius=8).encode(
+        y=alt.Y("q25_price_per_m2:Q", title=None, scale=y_scale, axis=_y_axis(",.0f")),
+        y2="q75_price_per_m2:Q",
+        tooltip=tooltip,
     )
-    whiskers = base.mark_rule(color=TERRACOTTA, opacity=0.35, strokeWidth=6).encode(
-        y="q25_price_per_m2:Q", y2="q75_price_per_m2:Q"
-    )
-    line = base.mark_line(color=TERRACOTTA, strokeWidth=2.5).encode(y="median_price_per_m2:Q")
+    line = base.mark_line(color=TERRACOTTA, strokeWidth=2.5).encode(y=median_y)
     solid = (
         base.transform_filter("!datum.low_sample")
-        .mark_square(color=TERRACOTTA, size=80, opacity=1)
-        .encode(y="median_price_per_m2:Q", tooltip=tooltip)
+        .mark_square(color=TERRACOTTA, size=150, opacity=1)
+        .encode(y=median_y, tooltip=tooltip)
     )
     hollow = (
         base.transform_filter("datum.low_sample")
-        .mark_point(shape="square", color=TERRACOTTA, size=80, filled=False, strokeWidth=2)
-        .encode(y="median_price_per_m2:Q", tooltip=tooltip)
+        .mark_point(shape="square", color=TERRACOTTA, size=150, filled=False, strokeWidth=2)
+        .encode(y=median_y, tooltip=tooltip)
     )
-    return alt.layer(band, whiskers, line, solid, hollow).properties(height=220)
+    latest = (
+        base.transform_window(
+            rank="rank()", sort=[alt.SortField("month_start", order="descending")]
+        )
+        .transform_filter("datum.rank == 1")
+        .mark_text(align="right", dx=-10, dy=-12, fontSize=12, fontWeight=600, color=TERRACOTTA)
+        .encode(y=median_y, text=alt.Text("median_price_per_m2:Q", format=",.0f"))
+    )
+    return _white(alt.layer(band, line, solid, hollow, latest).properties(height=_CHART_HEIGHT))
+
+
+def count_caption(months: pd.DataFrame, plural: str, commune_name: str) -> str:
+    """ "One point so far: 109 live apartments in Toulon. The line grows …"."""
+    latest = months.loc[months["month_start"].idxmax()]
+    count = f"{int(latest['listing_count'])} live {plural} in {commune_name}"
+    if len(months) == 1:
+        return (
+            f"One point so far: {count}. The line grows as the scraper runs over the coming months."
+        )
+    return (
+        f"{count} in {month_label(latest['month_start'])}. A listing counts in every month "
+        "it was seen."
+    )
+
+
+def median_caption(months: pd.DataFrame, plural: str) -> str:
+    """ "Apartments. Shows whether asking prices rise or fall …", plus what the marks mean."""
+    hollow = (
+        " Hollow squares: fewer than 30 listings with a surface."
+        if bool(months.loc[months["median_price_per_m2"].notna(), "low_sample"].any())
+        else ""
+    )
+    return (
+        f"{plural.capitalize()}. Shows whether asking prices rise or fall once a few months "
+        f"are in. The pale pill holds the middle half of the listings (25th to 75th "
+        f"percentile).{hollow}"
+    )
