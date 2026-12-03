@@ -56,7 +56,7 @@ PAGES = [
 # The house icon and "Toulon Market" at the top of the sidebar, as in the design.
 LOGO = Path(__file__).parent / "static" / "logo.svg"
 
-inject_global_css()
+inject_global_css([page.title for page in PAGES])
 st.logo(str(LOGO), size="large")
 navigation = st.navigation(PAGES)
 status = load_status()

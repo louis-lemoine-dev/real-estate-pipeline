@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import date
 from html import escape
+from urllib.parse import quote
 
 import pandas as pd
 import streamlit as st
@@ -68,14 +69,72 @@ GLOBAL_CSS = f"""
   white-space: nowrap;
 }}
 .tm-gap.tm-muted-gap {{ color: {MUTED}; font-weight: 500; }}
+/* Page menu, as in the design: dark text; the current page on a white pill. */
+[data-testid="stSidebarNav"] [data-testid="stSidebarNavLink"] {{
+  border-radius: 10px;
+}}
+[data-testid="stSidebarNav"] [data-testid="stSidebarNavLink"] * {{
+  color: {TEXT};
+}}
+[data-testid="stSidebarNav"] [data-testid="stSidebarNavLink"][aria-current="page"] {{
+  background: {WHITE};
+  box-shadow: 0 1px 3px rgba(80,60,40,.12);
+}}
+[data-testid="stSidebarNav"] [data-testid="stSidebarNavLink"][aria-current="page"] span {{
+  font-weight: 600;
+}}
 .tm-footer {{ font-size: 12px; line-height: 1.6; color: {MUTED}; }}
 </style>
 """
 
 
-def inject_global_css() -> None:
-    """Add the shared stylesheet to the page (st.html with only a <style> takes no space)."""
-    st.html(GLOBAL_CSS)
+# The design's own menu icons (24 x 24, 1.8 stroke), copied from the canvas sidebar.
+# Streamlit's menu only takes Material icons, so these are painted over its icon spot.
+NAV_ICONS = {
+    "Sold prices": '<path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-7"/>',
+    "Asking prices": '<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
+    "Asking versus sold": '<path d="M7 4v16M17 4v16"/><path d="M3 8l4-4 4 4M13 16l4 4 4-4"/>',
+    "Check a price": (
+        '<rect x="5" y="3" width="14" height="18" rx="2"/>'
+        '<path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>'
+    ),
+    "Opportunities": '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+}
+
+
+def icon_data_uri(shapes: str) -> str:
+    """A stroke icon as an SVG data URI, black on transparent (used as a mask)."""
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        'stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        f"{shapes}</svg>"
+    )
+    return "data:image/svg+xml," + quote(svg)
+
+
+def nav_icon_css(page_titles: list[str]) -> str:
+    """One rule per menu item, in menu order: hide Streamlit's glyph and paint the
+    design's icon in its place, in the text colour."""
+    rules = [
+        f"""[data-testid="stSidebarNavItems"] > :nth-child({position})
+  [data-testid="stIconMaterial"] {{
+  font-size: 0 !important;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  background-color: {TEXT};
+  -webkit-mask: url("{icon_data_uri(NAV_ICONS[title])}") center / contain no-repeat;
+  mask: url("{icon_data_uri(NAV_ICONS[title])}") center / contain no-repeat;
+}}"""
+        for position, title in enumerate(page_titles, start=1)
+    ]
+    return "<style>\n" + "\n".join(rules) + "\n</style>"
+
+
+def inject_global_css(page_titles: list[str]) -> None:
+    """Add the shared stylesheet and the menu icons for the pages, in menu order
+    (st.html with only a <style> takes no space)."""
+    st.html(GLOBAL_CSS + nav_icon_css(page_titles))
 
 
 def html(markup: str) -> None:
