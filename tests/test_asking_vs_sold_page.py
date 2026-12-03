@@ -172,7 +172,12 @@ def _with(**changes: Any) -> AskingVsSold:
 
 
 def test_shared_scale_is_the_smallest_round_axis_that_holds_every_median():
-    pairs = [_with(sold_median=2692.0, asking_median=3102.0), _with(asking_median=4195.0)]
+    # The real Toulon figures: the lowest median (2,692) is not round, so it must be rounded
+    # down to the step for the axis to start on a round number.
+    pairs = [
+        _with(sold_median=2692.0, asking_median=3102.0),
+        _with(sold_median=4359.0, asking_median=4195.0),
+    ]
     scale = view.shared_scale(pairs)
     assert scale is not None
     assert scale.ticks == [2500.0, 3000.0, 3500.0, 4000.0, 4500.0]
