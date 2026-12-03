@@ -4,6 +4,10 @@ _Last updated: 3 December 2026. Items resolved since the 3 November version are 
 
 ## Open
 
+### New since 3 December 2026 (4.2.7, Check a price)
+- **The range does not adjust for size.** Totals are the commune's per-m² figures times the surface (decided in the design), but small flats usually sell for more per m² than large ones, so for a studio or a very large property the range can sit off. The sold-price functions do not filter by surface today; Opportunities (4.2.8) needs a size filter anyway, so look at a surface band for Check a price then.
+- **A sidebar style rule probably no longer applies.** `ui.py` sets the sidebar drop-downs' text through `[data-baseweb="select"]`, but Streamlit 1.67 builds a selectbox as a react-aria "group" without that attribute (found while styling page 4). Not checked on pages 1 to 3: compare their sidebar text size with the design, and fix or remove the rule.
+
 ### New since 3 December 2026 (4.2.6, checking the pages)
 - **Our sale counts are lower than public sites' for the same medians.** Toulon apartments 2025: 2,582 sales here, about 3,000-3,100 on Habity and stephanelarue.com, while the medians agree within 1 % (2,692 against 2,672-2,713). We keep only ordinary resales of type 121 with a built surface; their rules are not published. Not a sign of an error; look into it only if a count ever matters on its own.
 - **The page check is a scratch script only** (`scratch/scratch_validate_426.py`, gitignored, so not in the repo). It would be worth running again after the next DVF load (4.2.10) or a Streamlit upgrade. Decide then whether to turn it into a committed script.
