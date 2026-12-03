@@ -333,3 +333,24 @@ def test_page_says_so_and_stops_when_the_database_is_down(fake_data, monkeypatch
     assert not app.exception
     assert data_access.DATABASE_UNREACHABLE_MESSAGE in [w.value for w in app.main.warning]
     assert not app.title
+
+
+def test_an_equal_minimum_and_maximum_is_allowed(fake_data):
+    app = run_page()
+    app.number_input(key="opp_min").set_value(50)
+    app.number_input(key="opp_max").set_value(50)
+    app.run()
+
+    assert not app.info
+    assert _row_ids(app) == ["L1", "L3"]  # the two 50 m² apartments
+
+
+def test_the_listings_reader_returns_what_the_analysis_function_gives(monkeypatch):
+    # Every page test replaces the reader, so this calls the reader itself.
+    st.cache_resource.clear()
+    st.cache_data.clear()
+    monkeypatch.setenv("DATABASE_URL", UNREACHABLE_URL)  # an engine is built, never used
+    monkeypatch.setattr(data_access, "load_live_listings", lambda engine: SAMPLE)
+
+    assert data_access.live_listings().equals(SAMPLE)
+    st.cache_data.clear()
