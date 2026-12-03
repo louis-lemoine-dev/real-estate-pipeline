@@ -34,16 +34,17 @@ Solo portfolio project and a real home-buying tool for the Toulon/Var area. It s
 - Anything that writes to Supabase (migrations, load runs, scratch scripts that write) needs Louis's go at that moment, and scratch scripts must clean up after themselves. The Supabase MCP connector is read-only.
 - Louis sets the Notion Status, Scope and Done fields himself: never change them on your own, only when he explicitly asks for named rows. Creating rows and writing page content through the MCP is allowed.
 
-## Order of work for every task (agreed with Louis, 20 Nov 2026)
+## Order of work for every task (agreed with Louis, 20 Nov 2026; reordered 3 Dec 2026)
 One task = one branch = one PR, and only one branch is open at a time. Never start the next task, or open a second branch, before every step below is done.
 1. **Code** on the task's branch. Run all the checks (pytest, ruff, pyright) and the mutation and real-system checks that apply.
-2. **Notes, on the same branch, before the merge:** `docs/progress.md` (what was built and learned), `docs/decisions.md` for any decision made, `docs/parking-lot.md` for anything left open or resolved. Commit them with the code, so the PR carries both.
-3. **PR:** push, open the PR, wait for green checks, summarise the diff for Louis in plain words, and merge only after his explicit yes (`/open-and-merge-pr`).
-4. **Notion write-up:** draft it in the chat, Louis approves, then write it to the page (`/notion-task-page`).
-5. **Only then** propose the next task, and say in one sentence what it is.
+2. **PR:** push, open the PR, wait for green checks, and summarise the diff for Louis in plain words (`/open-and-merge-pr`, which stops before the merge).
+3. **Notion write-up:** draft it in the chat, Louis approves, then write it to the page (`/notion-task-page`). It names the PR ("PR #n"), not "merged".
+4. **Notes, on the same branch:** `docs/progress.md` (what was built and learned, and that the write-up is on Notion), `docs/decisions.md` for any decision made, `docs/parking-lot.md` for anything left open or resolved. Push, and wait for green checks again.
+5. **Merge** only after Louis's explicit yes.
+6. **Only then** propose the next task, and say in one sentence what it is.
 
 ## Keeping the context current
-- The notes of each task are written before its merge (step 2 above), the Notion write-up after it (step 4). Do not use the chat-context-handoff skill in this repo; this routine replaces it.
+- The Notion write-up and the notes are both done before the merge (steps 3 and 4), so `main` always records the finished task, write-up included. If the code changes after the write-up, append an amendment to the page. Do not use the chat-context-handoff skill in this repo; this routine replaces it.
 - Add a rule to this file or to `.claude/rules/` when Louis corrects the same thing twice. Keep this file under about 150 lines; notes meant only for humans go in HTML comments.
 
 ## Compact instructions

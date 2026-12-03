@@ -1,6 +1,6 @@
 ---
 name: open-and-merge-pr
-description: Run the three checks, push, open the PR, wait for CI, show the diff, then wait for my explicit go before merging.
+description: Run the three checks, push, open the PR, wait for CI, show the diff; after the Notion write-up and the notes, wait for my explicit go before merging.
 disable-model-invocation: true
 argument-hint: [pr title]
 ---
@@ -16,6 +16,8 @@ Follow .claude/rules/git-workflow.md and .claude/rules/testing-and-quality.md.
 5. Write the PR description to a file in the scratchpad (what changed and why, in plain English), then `gh pr create --base main --title "<title>" --body-file <file>`. If no title was given, derive one from the commits, lowercase type prefix, under 72 characters.
 6. Run `gh pr checks <number> --watch` and report the result.
 7. Run `gh pr diff <number>` and summarise it for me in plain English: files touched, anything surprising.
-8. STOP here and ask me for an explicit confirmation to merge. Never merge on my earlier approval of other things. A confirmation counts only if I give it in this session after seeing the diff and green checks.
-9. After I confirm: `gh pr merge <number> --squash --delete-branch`. Never use the admin override. If main moved and the PR is behind, run `gh pr update-branch <number>`, wait for the checks again, and ask me again.
-10. Afterwards: `git switch main`, `git pull`, `git status`, `git log --oneline -3`. Then remind me that docs/progress.md needs updating and that the Notion write-up (/notion-task-page) is still to do.
+8. STOP here. The merge comes later, after two steps on this same branch (order of work in CLAUDE.md): the Notion write-up (`/notion-task-page`) and the notes (`docs/progress.md`, `docs/decisions.md`, `docs/parking-lot.md`, which also record that the write-up is on Notion). Remind me of them if they are not done yet.
+9. Once the notes are committed and pushed: run `gh pr checks <number> --watch` again and `gh pr diff <number> --name-only`, and tell me the result.
+10. Then ask me for an explicit confirmation to merge. Never merge on my earlier approval of other things. A confirmation counts only if I give it in this session after seeing the diff and green checks.
+11. After I confirm: `gh pr merge <number> --squash --delete-branch`. Never use the admin override. If main moved and the PR is behind, run `gh pr update-branch <number>`, wait for the checks again, and ask me again.
+12. Afterwards: `git switch main`, `git pull`, `git status`, `git log --oneline -3`. Then propose the next task in one sentence.
