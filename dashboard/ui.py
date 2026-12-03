@@ -162,7 +162,10 @@ GLOBAL_CSS = f"""
   white-space: nowrap;
 }}
 /* Plain table, as in the design: muted small headers, faint row lines. */
-.tm-table-scroll {{ max-height: 460px; overflow-y: auto; }}
+/* The sales table scrolls inside a fixed height, so its panel ends where the trend
+   chart's panel ends, however many years or quarters there are. */
+.tm-table-scroll {{ max-height: 282px; overflow-y: auto; }}
+.tm-table-scroll thead th {{ position: sticky; top: 0; background: {WHITE} !important; }}
 .tm-table {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
 /* Streamlit's markdown draws a box around every cell: keep only the row lines. */
 [data-testid="stMarkdownContainer"] .tm-table th,

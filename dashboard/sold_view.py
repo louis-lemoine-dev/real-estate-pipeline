@@ -317,7 +317,7 @@ def sales_table_html(trend: pd.DataFrame, period: str) -> str:
         )
     head = PERIOD_LABELS[period]
     return (
-        f'<div class="{"tm-table-scroll" if period == "quarter" else ""}">'
+        '<div class="tm-table-scroll">'
         '<table class="tm-table"><thead><tr>'
         f'<th scope="col">{head}</th><th scope="col" class="tm-num">Median €/m²</th>'
         f'<th scope="col" class="tm-num">Sales</th></tr></thead>'

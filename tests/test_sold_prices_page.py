@@ -164,7 +164,7 @@ def test_sales_table_is_newest_first_with_a_low_sample_tag():
     assert '<td class="tm-num">3,000</td>' in html and '<td class="tm-num">2,000</td>' in html
     assert html.count('<span class="tm-chip">Low sample</span>') == 2  # one sale each
     assert '<th scope="col">Year</th>' in html
-    assert "tm-table-scroll" not in html  # years: every row shown
+    assert "tm-table-scroll" in html  # scrolls, so its panel matches the chart's
 
 
 def test_quarterly_sales_table_scrolls():
