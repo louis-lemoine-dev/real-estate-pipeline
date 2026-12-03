@@ -7,11 +7,15 @@ listing_history); no statistic is computed here.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+from html import escape
 
 import altair as alt
 import pandas as pd
-from theme import TERRACOTTA
+from sold_view import euros
+from theme import AMBER, MUTED, TERRACOTTA
+from ui import GRID
 
 from real_estate_pipeline.analysis.listings import DPE_LETTERS, ROOM_BUCKETS, ListingStats
 
@@ -124,26 +128,136 @@ def month_label(start: pd.Timestamp) -> str:
     return f"{start:%b %Y}"
 
 
-def range_chart(figures: SegmentFigures) -> alt.LayerChart | alt.FacetChart:
-    """A thin terracotta bar from the 25th to the 75th percentile, a square at the median."""
-    data = pd.DataFrame(
-        {"q25": [figures.q25], "median": [figures.median], "q75": [figures.q75], "y": [""]}
+# --- The type card, drawn as in the design --------------------------------------
+# The range bar is an SVG of 320 x 46 units scaled to the card's width, as on the
+# canvas: a grey track, the middle half of the listings (25th to 75th percentile)
+# as a pale terracotta pill, the median as a terracotta square, and the two range
+# ends written under the pill.
+
+_BAR_WIDTH, _BAR_LEFT, _BAR_RIGHT = 320, 10, 310
+_PILL_MIN = 18.0  # a pill never narrower than its own height
+_LABELS_APART = 44.0  # closer than this, the two end labels are pushed apart
+
+
+@dataclass(frozen=True)
+class CardScale:
+    """The € per m² scale shared by the type cards, so they compare at a glance."""
+
+    low: float
+    high: float
+
+    def x(self, value: float) -> float:
+        return _BAR_LEFT + (value - self.low) / (self.high - self.low) * (_BAR_RIGHT - _BAR_LEFT)
+
+
+def card_scale(figures: list[SegmentFigures]) -> CardScale | None:
+    """From the thousand below the lowest 25th percentile to the thousand above the
+    highest 75th (2,581 and 4,560 give 2,000 to 5,000), or None without a median."""
+    ends = [
+        value
+        for item in figures
+        if item.median is not None
+        for value in (item.q25, item.q75, item.median)
+        if value is not None
+    ]
+    if not ends:
+        return None
+    low = math.floor(min(ends) / 1000) * 1000
+    high = math.ceil(max(ends) / 1000) * 1000
+    return CardScale(low, high if high > low else low + 1000)
+
+
+def range_svg(figures: SegmentFigures, scale: CardScale, plural: str) -> str:
+    """The range bar of one card (a median is required)."""
+    median = figures.median if figures.median is not None else 0.0
+    q25 = figures.q25 if figures.q25 is not None else median
+    q75 = figures.q75 if figures.q75 is not None else median
+    left, right, mid = scale.x(q25), scale.x(q75), scale.x(median)
+    width = right - left
+    if width < _PILL_MIN:  # one listing, or all at one price: a round pill at its place
+        left, width = (left + right) / 2 - _PILL_MIN / 2, _PILL_MIN
+    anchors = ("middle", "middle")
+    if scale.x(q75) - scale.x(q25) < _LABELS_APART:
+        anchors = ("end", "start")
+    label = (
+        f"Typical asking range for {plural}: {q25:,.0f} to {q75:,.0f} euros per square "
+        f"metre, median {median:,.0f}"
     )
-    x_scale = alt.Scale(zero=False, nice=False, padding=12)
-    base = alt.Chart(data).encode(y=alt.Y("y:N", title=None, axis=None))
-    bar = base.mark_bar(color=TERRACOTTA, opacity=0.25, height=10, cornerRadius=5).encode(
-        x=alt.X("q25:Q", title=None, scale=x_scale, axis=alt.Axis(format=",.0f", tickCount=3)),
-        x2="q75:Q",
+    return (
+        f'<svg viewBox="0 0 {_BAR_WIDTH} 46" role="img" aria-label="{escape(label)}" '
+        'style="width:100%;height:auto;display:block">'
+        f'<line x1="{_BAR_LEFT}" x2="{_BAR_RIGHT}" y1="18" y2="18" stroke="{GRID}" '
+        'stroke-width="6" stroke-linecap="round"/>'
+        f'<rect x="{left:.1f}" y="9" width="{width:.1f}" height="18" rx="9" '
+        f'fill="{TERRACOTTA}" fill-opacity="0.18"/>'
+        f'<rect x="{mid - 7:.1f}" y="11" width="14" height="14" rx="2" fill="{TERRACOTTA}"/>'
+        f'<g font-family="Inter, sans-serif" font-size="12" fill="{MUTED}">'
+        f'<text x="{scale.x(q25):.1f}" y="43" text-anchor="{anchors[0]}">{q25:,.0f}</text>'
+        f'<text x="{scale.x(q75):.1f}" y="43" text-anchor="{anchors[1]}">{q75:,.0f}</text>'
+        "</g></svg>"
     )
-    median = base.mark_square(color=TERRACOTTA, size=110, opacity=1).encode(
-        x="median:Q",
-        tooltip=[
-            alt.Tooltip("q25:Q", title="25th pct", format=",.0f"),
-            alt.Tooltip("median:Q", title="Median €/m²", format=",.0f"),
-            alt.Tooltip("q75:Q", title="75th pct", format=",.0f"),
-        ],
+
+
+def sample_stat(figures: SegmentFigures) -> tuple[str, str, str | None]:
+    """The third small figure: ("OK", "sample size") or, in amber, ("Low", "under 30 …")."""
+    if figures.low_sample:
+        return "Low", f"sample size, {listings_word(figures.with_surface_count)}", AMBER
+    return "OK", "sample size", None
+
+
+def _stat(value: str, label: str, color: str | None = None) -> str:
+    style = f' style="color:{color}"' if color else ""
+    return (
+        '<div style="display:flex;flex-direction:column;gap:2px">'
+        f'<b style="font-size:17px"><span{style}>{escape(value)}</span></b>'
+        f'<span style="font-size:12px;color:{MUTED}">{escape(label)}</span></div>'
     )
-    return alt.layer(bar, median).properties(height=60)
+
+
+def _card_header(title: str, right: str) -> str:
+    return (
+        '<div style="display:flex;justify-content:space-between;align-items:center">'
+        f'<div style="font-size:17px;font-weight:600">{escape(title)}</div>'
+        f'<span style="font-size:13px;color:{MUTED}">{escape(right)}</span></div>'
+    )
+
+
+def type_card_html(
+    figures: SegmentFigures | None, plural: str, commune_name: str, scale: CardScale | None
+) -> str:
+    """One type card as in the design: header with the live count, the median, the
+    range bar, then three small figures under a divider."""
+    title = plural.capitalize()
+    if figures is None:
+        return (
+            '<div style="display:flex;flex-direction:column;gap:12px">'
+            f"{_card_header(title, '0 live')}"
+            f'<div style="font-size:14px;color:{MUTED}">'
+            f"No live {escape(plural)} listed in {escape(commune_name)} yet.</div></div>"
+        )
+    value = (
+        f'<div style="display:flex;align-items:baseline;gap:8px">'
+        f'<span style="font-size:36px;font-weight:700;color:{TERRACOTTA};'
+        f'letter-spacing:-.02em;line-height:1.1">{euros(figures.median)}</span>'
+        f'<span style="color:{MUTED}">median per m²</span></div>'
+    )
+    bar = (
+        range_svg(figures, scale, plural)
+        if figures.median is not None and scale is not None
+        else f'<div style="font-size:14px;color:{MUTED}">No listing has a surface, so no '
+        "price per m².</div>"
+    )
+    stats = (
+        '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;'
+        f'border-top:1px solid {GRID};padding-top:12px">'
+        f"{_stat(str(figures.with_surface_count), 'with a surface')}"
+        f"{_stat(str(figures.listings_with_price_drop), 'with a price drop')}"
+        f"{_stat(*sample_stat(figures))}</div>"
+    )
+    return (
+        '<div style="display:flex;flex-direction:column;gap:12px">'
+        f"{_card_header(title, f'{figures.live_count} live')}{value}{bar}{stats}</div>"
+    )
 
 
 def _months_frame(months: pd.DataFrame) -> pd.DataFrame:

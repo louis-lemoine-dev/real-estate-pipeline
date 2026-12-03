@@ -9,7 +9,6 @@ import asking_view as view
 import data_access
 import sold_view
 import streamlit as st
-from theme import TERRACOTTA
 
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 
@@ -75,41 +74,17 @@ st.caption(
 st.warning(view.LIVE_BANNER_TEXT, icon=":material/warning:", title=view.LIVE_BANNER_TITLE)
 
 # --- One card per property type ----------------------------------------------------
-shown: list[view.SegmentFigures] = []
-cards = st.columns(len(sold_view.SEGMENT_LABELS))
-for column, (name, plural) in zip(cards, sold_view.SEGMENT_PLURALS.items(), strict=True):
-    figures = view.segment_figures(stats, commune, name)
+segments = list(sold_view.SEGMENT_PLURALS.items())
+all_figures = {name: view.segment_figures(stats, commune, name) for name, _ in segments}
+shown = [figures for figures in all_figures.values() if figures is not None]
+scale = view.card_scale(shown)  # one scale for both cards, so they compare at a glance
+cards = st.columns(len(segments))
+for column, (name, plural) in zip(cards, segments, strict=True):
     with column.container(key=f"panel-{name}", height="stretch"):
-        st.markdown(f"**{plural.capitalize()}**")
-        if figures is None:
-            st.caption(f"No live {plural} listed in {commune_name} yet.")
-            continue
-        shown.append(figures)
         st.markdown(
-            f'### :color[{sold_view.euros(figures.median)}]{{foreground="{TERRACOTTA}"}} per m²'
+            view.type_card_html(all_figures[name], plural, commune_name, scale),
+            unsafe_allow_html=True,
         )
-        st.caption(
-            "Median asking price. Typical range (25th–75th pct): "
-            f"{sold_view.euro_range(figures.q25, figures.q75)}."
-        )
-        if figures.median is not None:
-            st.altair_chart(
-                view.range_chart(figures),
-                alt=f"Asking price per m² of {plural} in {commune_name}: middle half of "
-                "the listings as a bar, the median as a square.",
-            )
-        small = st.columns(3)
-        small[0].markdown(f"**{figures.live_count}**  \nlive listings")
-        small[1].markdown(f"**{figures.with_surface_count}**  \nwith a surface (sample)")
-        small[2].markdown(f"**{figures.listings_with_price_drop}**  \nwith a price drop")
-        if figures.low_sample:
-            st.badge(
-                f"Low sample ({view.listings_word(figures.with_surface_count)})",
-                icon=":material/warning:",
-                color="orange",
-                help="Fewer than 30 listings with a surface: the figures are shown, but "
-                "they move a lot from one listing to the next.",
-            )
 
 # --- Month by month ----------------------------------------------------------------
 plural = sold_view.SEGMENT_PLURALS[segment]
