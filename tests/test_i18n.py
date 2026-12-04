@@ -28,6 +28,14 @@ def test_every_text_has_both_languages_with_the_same_placeholders(key):
     assert sorted(placeholders.findall(english)) == sorted(placeholders.findall(french))
 
 
+@pytest.mark.parametrize("key", sorted(i18n.TEXTS))
+def test_french_guillemets_hold_their_words_with_no_break_spaces(key):
+    # "« Échantillon faible »" must not break after « or before ».
+    french = i18n.TEXTS[key][1]
+    assert french.count("«") == french.count(f"«{NBSP}")
+    assert french.count("»") == french.count(f"{NBSP}»")
+
+
 def test_t_reads_the_current_language_and_fills_placeholders():
     assert i18n.t("sold.card.change", year=2024) == "Change vs 2024"
     with i18n.use("fr"):

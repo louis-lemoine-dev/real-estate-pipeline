@@ -245,13 +245,12 @@ def test_a_page_not_yet_translated_shows_in_english_with_a_note_in_french(
 
 
 def test_no_note_on_a_translated_page_or_in_english(monkeypatch: pytest.MonkeyPatch):
+    notes = set(i18n.TEXTS["frame.not_translated"])  # the note in either language
     _fake_check_price_readers(monkeypatch)
     app = run_app()
     app.switch_page("app_pages/check_price.py").run()
-    assert not app.sidebar.caption or all(
-        "traduite" not in caption.value for caption in app.sidebar.caption
-    )
+    assert not notes & {caption.value for caption in app.sidebar.caption}
     french = AppTest.from_file(APP, default_timeout=TIMEOUT_SECONDS)
     french.query_params["lang"] = "fr"
     french.run()  # page 1, translated; it stops early here (no database), but runs in French
-    assert all("traduite" not in caption.value for caption in french.sidebar.caption)
+    assert not notes & {caption.value for caption in french.sidebar.caption}
