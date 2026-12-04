@@ -658,7 +658,11 @@ def test_low_sample_badge_in_french(fake_data):
     with i18n.use("fr"):
         app.selectbox(key="check_commune").set_value(SAINT_MANDRIER).run()
 
-    assert [m.value for m in app.markdown if "Échantillon faible (27 ventes" in m.value]
+    badges = [m for m in app.markdown if "Échantillon faible (27 ventes" in m.value]
+    assert len(badges) == 1
+    assert badges[0].proto.help.startswith(
+        "Moins de 30 ventes ou de 30 annonces avec surface d'un côté : les chiffres sont"
+    )
     assert ">Échantillon faible</span>" in _texts(app)
 
 

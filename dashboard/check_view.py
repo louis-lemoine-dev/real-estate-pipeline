@@ -15,7 +15,7 @@ from html import escape
 
 from asking_view import listings_word
 from formatting import euro_range, euros, month_year, number, percent, window_period
-from i18n import UNIT_M2, count_noun, of_place, t, t_count, within
+from i18n import count_noun, of_place, t, t_count, within
 from i18n import place as place_words
 from theme import MUTED, NAVY, TERRACOTTA, TEXT
 from ui import GRID
@@ -492,7 +492,7 @@ def why_lines(check: PriceCheck) -> list[str]:
     """Selling: the "Why this range" list."""
     commune = COMMUNE_NAMES[check.commune_code]
     period = sold_period(check)
-    surface = f"{number(check.surface)}{UNIT_M2}"
+    surface = f"{number(check.surface)} m²"  # t() holds "m²" to the number
     sold = check.sold
     lines = []
     if sold.q25 is None or sold.median is None or sold.q75 is None:
