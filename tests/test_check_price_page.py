@@ -18,6 +18,7 @@ from typing import Any
 
 import check_view as view
 import data_access
+import i18n
 import pandas as pd
 import pytest
 import streamlit as st
@@ -148,7 +149,7 @@ def test_buying_cards_of_the_design_example():
     cards = view.buy_cards(_check())
 
     assert [(c.label, c.value, c.sub, c.color) for c in cards] == [
-        ("Advertised at", "175,000 €", "2,823 € per m²", None),
+        ("Advertised at", "175,000 €", "2,823 € per\u00a0m²", None),
         ("The market prices it at", "132,000 – 212,000 €", "Typical sale ≈ 167,000 €", NAVY),
         ("Advertised vs typical sale", "+4.9 %", "About 8,000 € above", None),
     ]
@@ -162,10 +163,10 @@ def test_selling_cards_of_the_design_example():
         (
             "You can expect roughly",
             "132,000 – 212,000 €",
-            "Middle half of 2025 sales, for 62 m²",
+            "Middle half of 2025 sales, for 62\u00a0m²",
             NAVY,
         ),
-        ("Most likely around", "167,000 €", "The typical sale, 2,692 € per m²", None),
+        ("Most likely around", "167,000 €", "The typical sale, 2,692 € per\u00a0m²", None),
         ("Your hoped-for price", "175,000 €", "+4.9 % above typical · inside the range", None),
     ]
     assert [c.small for c in cards] == [True, False, False]
@@ -309,8 +310,8 @@ def test_labels_close_to_the_median_are_pushed_outwards():
 def test_where_panel_when_buying_in_totals():
     html = view.where_panel_html(_check(), "total", "buy", AS_OF)
 
-    assert "Sold, 2025" in html and "2,582 sales, for 62 m²" in html
-    assert "Asking, Nov 2026" in html and "102 listings, for 62 m²" in html
+    assert "Sold, 2025" in html and "2,582 sales, for 62\u00a0m²" in html
+    assert "Asking, Nov 2026" in html and "102 listings, for 62\u00a0m²" in html
     assert "This price" in html and "Low sample" not in html
     assert "this price of 175,000 is inside the range" in html
 
@@ -318,7 +319,7 @@ def test_where_panel_when_buying_in_totals():
 def test_where_panel_per_m2_drops_the_surface_and_shows_per_m2_figures():
     html = view.where_panel_html(_check(), "m2", "buy", AS_OF)
 
-    assert "2,582 sales<" in html and "for 62 m²" not in html
+    assert "2,582 sales<" in html and "for 62\u00a0m²" not in html
     assert ">2,123</text>" in html and ">3,102</text>" in html
 
 
@@ -351,7 +352,7 @@ def test_where_panel_tags_a_thin_side():
 
 def test_anchor_text_of_the_design_example():
     assert view.anchor_text(_check()) == (
-        "Recent sales of Toulon apartments put a 62 m² flat at **132,000 – 212,000 €**, "
+        "Recent sales of Toulon apartments put a 62\u00a0m² flat at **132,000 – 212,000 €**, "
         "typically **167,000 €**. This one is advertised about 8,000 € (4.9 %) above the "
         "typical sale, and 9 % below what similar listings ask today. This is a range from "
         "data, not advice: floor, condition, view and exact location are not in the data."
@@ -362,7 +363,7 @@ def test_anchor_text_variants():
     house = view.anchor_text(
         _check(sold=_sold(commune=CARQUEIRANNE, segment="house"), price=100_000)
     )
-    assert "62 m² house" in house and "below the typical sale." in house
+    assert "62\u00a0m² house" in house and "below the typical sale." in house
     assert "listings" not in house  # no listing for Carqueiranne houses
     same = view.anchor_text(_check(price=167_000, asking=_asking({"median_price_per_m2": 2694.0})))
     assert "advertised at about the typical sale, and in line with what similar" in same
@@ -374,10 +375,10 @@ def test_anchor_text_variants():
 def test_why_lines_of_the_design_example():
     assert view.why_lines(_check()) == [
         "2,582 Toulon apartments were resold in 2025 (new-build left out).",
-        "Half of them sold between 2,123 and 3,415 € per m². For 62 m², that is about "
+        "Half of them sold between 2,123 and 3,415 € per\u00a0m². For 62\u00a0m², that is about "
         "132,000 to 212,000 €.",
-        "The typical sale was 2,692 € per m², about 167,000 € for 62 m².",
-        "Today, 102 similar listings ask 2,581 to 3,933 € per m² (160,000 to 244,000 €): "
+        "The typical sale was 2,692 € per\u00a0m², about 167,000 € for 62\u00a0m².",
+        "Today, 102 similar listings ask 2,581 to 3,933 € per\u00a0m² (160,000 to 244,000 €): "
         "they are your competition.",
         "Not in the data: floor, condition, view and exact location within Toulon. A property "
         "can sit outside the range for good reasons.",
@@ -467,18 +468,18 @@ def test_page_opens_on_the_design_example_when_buying(fake_data):
 
     assert not app.exception
     assert app.title[0].value == "Check a price"
-    assert view.SUBTITLE in _texts(app)
-    assert view.SIDEBAR_NOTE in "\n".join(_html(app.sidebar))
+    assert view.subtitle() in _texts(app)
+    assert view.sidebar_note() in "\n".join(_html(app.sidebar))
     assert app.number_input(key="check_price").label == "Advertised price (€)"
     assert _cards(app) == {
-        "Advertised at": ("175,000 €", None, "2,823 € per m²"),
+        "Advertised at": ("175,000 €", None, "2,823 € per\u00a0m²"),
         "The market prices it at": ("132,000 – 212,000 €", NAVY, "Typical sale ≈ 167,000 €"),
         "Advertised vs typical sale": ("+4.9 %", None, "About 8,000 € above"),
     }
     assert "Where this price sits" in [s.value for s in app.subheader]
     assert "Asking, Nov 2026" in _texts(app)
     assert view.anchor_text(_check()) in [m.value for m in app.markdown]
-    assert [w.value for w in app.main.warning] == [view.BANNER]
+    assert [w.value for w in app.main.warning] == [view.banner()]
     assert not [m for m in app.markdown if m.value.startswith("Low sample (")]
     # The last calls are this page's (run_page first opens the default page, sold prices).
     assert fake_data["comparables"][-1] == (TOULON, "apartment", 12, LATEST)
@@ -500,7 +501,7 @@ def test_selling_mode_keeps_the_figures_and_changes_the_texts(fake_data):
     assert "Where your price sits" in [s.value for s in app.subheader]
     assert "Your competition" in _texts(app)
     # Totals only, as designed: the bars carry the surface and the total figures.
-    assert "2,582 sales, for 62 m²" in _texts(app) and ">132,000</text>" in _texts(app)
+    assert "2,582 sales, for 62\u00a0m²" in _texts(app) and ">132,000</text>" in _texts(app)
     assert not app.get("button_group") or all(
         b.key != "pill-unit-small" for b in app.get("button_group")
     )  # selling shows totals only, as designed
@@ -514,7 +515,7 @@ def test_the_per_m2_switch_redraws_the_bars(fake_data):
 
     texts = _texts(app)
     assert ">2,123</text>" in texts and ">3,933</text>" in texts
-    assert "for 62 m²" not in texts.split("Where this price sits")[-1]
+    assert "for 62\u00a0m²" not in texts.split("Where this price sits")[-1]
 
 
 def test_typed_figures_and_filters_reach_the_result(fake_data):
@@ -527,7 +528,7 @@ def test_typed_figures_and_filters_reach_the_result(fake_data):
 
     assert not app.exception
     assert fake_data["comparables"][-1] == (CARQUEIRANNE, "house", 12, LATEST)
-    assert _cards(app)["Advertised at"] == ("200,000 €", None, "2,500 € per m²")
+    assert _cards(app)["Advertised at"] == ("200,000 €", None, "2,500 € per\u00a0m²")
     assert "No listings for Carqueiranne houses yet." in _texts(app)
 
 
@@ -552,3 +553,166 @@ def test_page_says_so_and_stops_when_the_database_is_down(fake_data, monkeypatch
     assert not app.exception
     assert data_access.unreachable_message() in [w.value for w in app.main.warning]
     assert not _cards(app)
+
+
+# --- In French (task 4.2.9c) ---------------------------------------------------------
+
+NNBSP = "\u202f"  # narrow no-break space: French thousands separator
+NBSP = "\u00a0"
+ENGLISH_GIVEAWAYS = re.compile(
+    r"\b(sales?|listings?|[Pp]rices?|typical|range|Advertised|[Mm]arket|Sold|Asking|"
+    r"competition|flat|above|below|data|Shaded|Dot|Read with care|Where|Your|This)\b"
+)
+
+
+def run_page_in_french() -> AppTest:
+    app = AppTest.from_file(APP, default_timeout=30)
+    app.query_params["lang"] = "fr"
+    app.run()
+    with i18n.use("fr"):  # the runner words the choices in the test's thread
+        app.switch_page(PAGE).run()
+    return app
+
+
+def _visible_text(app: AppTest) -> str:
+    """What a visitor reads in the main area: tags stripped, stylesheets left out."""
+    blocks = [item.value for item in app.main.title] + [i.value for i in app.main.subheader]
+    blocks += [w.value for w in app.main.warning] + [i.value for i in app.main.markdown]
+    blocks += [b for b in _html(app.main) if not b.lstrip().startswith("<style")]
+    return re.sub(r"<[^>]+>", " ", " ".join(blocks))
+
+
+def test_page_in_french_when_buying(fake_data):
+    app = run_page_in_french()
+
+    assert not app.exception
+    assert app.title[0].value == "Évaluer un prix"
+    assert "Saisissez les chiffres de n'importe quel bien" in "\n".join(_html(app.sidebar))
+    assert app.number_input(key="check_price").label == "Prix affiché (€)"
+    assert app.number_input(key="check_surface").label == "Surface (m²)"
+    assert _cards(app) == {
+        "Affiché à": (f"175{NNBSP}000{NBSP}€", None, f"2{NNBSP}823{NBSP}€ le{NBSP}m²"),
+        "Le marché l&#x27;estime à": (
+            f"132{NNBSP}000 – 212{NNBSP}000{NBSP}€",
+            NAVY,
+            f"Vente typique ≈ 167{NNBSP}000{NBSP}€",
+        ),
+        "Affiché vs vente typique": (
+            f"+4,9{NBSP}%",
+            None,
+            f"Environ 8{NNBSP}000{NBSP}€ au-dessus",
+        ),
+    }
+    assert "Où se situe ce prix" in [s.value for s in app.subheader]
+    texts = _texts(app)
+    assert "Affiché, nov. 2026" in texts and "Vendu, 2025" in texts
+    assert f"2{NNBSP}582 ventes, pour 62{NBSP}m²" in texts
+    assert "En grisé : moitié centrale (25e–75e)" in texts
+    assert (
+        f'aria-label="Prix de vente : fourchette courante de 132{NNBSP}000 à 212{NNBSP}000 '
+        f"euros, médiane 167{NNBSP}000 ; ce prix de 175{NNBSP}000 est dans la fourchette" in texts
+    )
+    assert "Une fourchette tirée des données pour appuyer votre offre" in texts
+    assert app.main.warning[0].value.startswith("**À lire avec prudence.**")
+    assert ENGLISH_GIVEAWAYS.findall(_visible_text(app)) == []
+
+
+def test_page_in_french_when_selling(fake_data):
+    app = run_page_in_french()
+    with i18n.use("fr"):
+        app.segmented_control(key="pill-mode").set_value("sell").run()
+
+    assert not app.exception
+    assert app.number_input(key="check_price").label == "Prix espéré (€)"
+    cards = _cards(app)
+    assert set(cards) == {
+        "Vous pouvez espérer environ",
+        "Le plus probable : environ",
+        "Votre prix espéré",
+    }
+    assert (
+        cards["Vous pouvez espérer environ"][2]
+        == f"Moitié centrale des ventes de 2025, pour 62{NBSP}m²"
+    )
+    assert (
+        cards["Votre prix espéré"][2]
+        == f"+4,9{NBSP}% au-dessus de la vente typique · dans la fourchette"
+    )
+    assert "Où se situe votre prix" in [s.value for s in app.subheader]
+    assert "Votre concurrence" in _texts(app)
+    assert ENGLISH_GIVEAWAYS.findall(_visible_text(app)) == []
+
+
+def test_mode_and_unit_choices_in_french(fake_data):
+    app = run_page_in_french()
+
+    assert app.segmented_control(key="pill-mode").options == ["J'achète", "Je vends"]
+    assert app.segmented_control(key="pill-unit-small").options == [
+        "Prix total",
+        f"Au{NBSP}m²",
+    ]
+
+
+def test_low_sample_badge_in_french(fake_data):
+    app = run_page_in_french()
+    with i18n.use("fr"):
+        app.selectbox(key="check_commune").set_value(SAINT_MANDRIER).run()
+
+    assert [m.value for m in app.markdown if "Échantillon faible (27 ventes" in m.value]
+    assert ">Échantillon faible</span>" in _texts(app)
+
+
+def test_anchor_text_in_french():
+    with i18n.use("fr"):
+        text = view.anchor_text(_check())
+        house = view.anchor_text(
+            _check(sold=_sold(commune=CARQUEIRANNE, segment="house"), price=100_000)
+        )
+        none = view.anchor_text(_check(sold=_sold(count=0)))
+    assert text == (
+        f"Les ventes récentes d'appartements à Toulon situent un appartement de 62{NBSP}m² à "
+        f"**132{NNBSP}000 – 212{NNBSP}000{NBSP}€**, typiquement **167{NNBSP}000{NBSP}€**. "
+        f"Ce bien est affiché environ 8{NNBSP}000{NBSP}€ (4,9{NBSP}%) au-dessus de la vente "
+        f"typique, et 9{NBSP}% sous ce que demandent aujourd'hui les annonces similaires. "
+        "C'est une fourchette tirée des données, pas un conseil : l'étage, l'état, la vue et "
+        "l'emplacement exact ne figurent pas dans les données."
+    )
+    assert f"de maisons à Carqueiranne situent une maison de 62{NBSP}m²" in house
+    assert "sous la vente typique." in house
+    assert none.startswith("Il n'y a aucune vente d'appartements à Toulon en 2025 à comparer.")
+
+
+def test_why_lines_in_french():
+    with i18n.use("fr"):
+        lines = view.why_lines(_check())
+        empty = view.why_lines(_check(sold=_sold(commune=CARQUEIRANNE, count=0)))
+        single = view.why_lines(
+            _check(
+                sold=_sold(count=1, q=(3000.0, 3000.0, 3000.0)),
+                asking=_asking({"with_surface_count": 1}),
+            )
+        )
+    assert lines == [
+        f"2{NNBSP}582 reventes d'appartements à Toulon en 2025 (neuf exclu).",
+        f"La moitié des ventes se situe entre 2{NNBSP}123 et 3{NNBSP}415{NBSP}€ le{NBSP}m². "
+        f"Pour 62{NBSP}m², cela fait environ 132{NNBSP}000 à 212{NNBSP}000{NBSP}€.",
+        f"La vente typique était à 2{NNBSP}692{NBSP}€ le{NBSP}m², soit environ "
+        f"167{NNBSP}000{NBSP}€ pour 62{NBSP}m².",
+        f"Aujourd'hui, 102 annonces similaires demandent de 2{NNBSP}581 à 3{NNBSP}933{NBSP}€ "
+        f"le{NBSP}m² (160{NNBSP}000 à 244{NNBSP}000{NBSP}€) : c'est votre concurrence.",
+        "Absents des données : l'étage, l'état, la vue et l'emplacement exact à Toulon. Un "
+        "bien peut sortir de la fourchette pour de bonnes raisons.",
+    ]
+    assert empty[:2] == [
+        "Aucune revente d'appartements à Carqueiranne en 2025, donc pas de fourchette.",
+        "Aucune annonce en ligne d'appartements à Carqueiranne aujourd'hui, donc pas de "
+        "concurrence à montrer.",
+    ]
+    assert single[0] == "1 revente d'appartements à Toulon en 2025 (neuf exclu)."
+    assert single[3].startswith("Aujourd'hui, 1 annonce similaire demande de ")
+
+
+def test_one_similar_listing_reads_in_the_singular_in_english():
+    lines = view.why_lines(_check(asking=_asking({"with_surface_count": 1})))
+    assert lines[3].startswith("Today, 1 similar listing asks ")
+    assert lines[3].endswith("it is your competition.")

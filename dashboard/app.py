@@ -5,23 +5,14 @@ Start it from the repo root, so Streamlit finds `.streamlit/config.toml`:
     poetry run streamlit run dashboard/app.py
 
 The five views follow docs/dashboard-design.md. Texts come in English and French
-(i18n.py), chosen with the FR | EN switch at the top of the sidebar.
+(i18n.py), chosen with the language dropdown in the logo row.
 """
 
 from pathlib import Path
 
 import streamlit as st
 from data_access import load_status, show_data_status
-from i18n import (
-    ENGLISH,
-    LANGUAGE_NAMES,
-    LANGUAGES,
-    is_french,
-    resolve_language,
-    set_language,
-    t,
-    use,
-)
+from i18n import LANGUAGE_NAMES, LANGUAGES, resolve_language, set_language, t
 from ui import LANGUAGE_PICKER, LANGUAGE_PICKER_LABEL, PAGE, inject_global_css
 
 st.set_page_config(page_title="Toulon Market", page_icon=":material/home:", layout="wide")
@@ -100,23 +91,13 @@ LOGO = Path(__file__).parent / "static" / "logo.svg"
 inject_global_css(PAGE_FILES, LANGUAGES, language)
 st.logo(str(LOGO), size="large")
 navigation = st.navigation(PAGES)
-# Pages written in both languages. The others are English only until task 4.2.9c: in
-# French they run wholly in English, with a note, rather than as a half-translated mix.
-TRANSLATED = {
-    "app_pages/sold_prices.py",
-    "app_pages/asking_prices.py",
-    "app_pages/asking_vs_sold.py",
-}
-translated = PAGE_FILES[PAGES.index(navigation)] in TRANSLATED
-if is_french() and not translated:
-    st.sidebar.caption(t("frame.not_translated"))
 status = load_status()
 if status is None:
     # Before the page: a page that cannot reach the database stops early (st.stop),
     # and nothing drawn after that would show.
     show_data_status(None)
 # Every page runs in one keyed container, so the stylesheet can space its sections.
-with st.container(key=PAGE), use(language if translated else ENGLISH):
+with st.container(key=PAGE):
     navigation.run()
 if status is not None:
     # After the page, so the data sources sit below the page's filters, as designed.

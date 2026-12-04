@@ -192,8 +192,8 @@ def test_has_median():
 def test_listings_word_is_singular_for_one():
     assert view.listings_word(1) == "1 listing"
     assert view.listings_word(0) == "0 listings"
-    assert view.listings_word(3, "live") == "3 live listings"
-    assert view.listings_word(1, "live") == "1 live listing"
+    assert view.live_listings_word(3) == "3 live listings"
+    assert view.live_listings_word(1) == "1 live listing"
 
 
 def test_price_drop_text_for_a_single_drop():
@@ -268,7 +268,7 @@ def test_type_card_has_the_design_parts():
 
     assert ">Apartments</div>" in card and ">109 live</span>" in card
     assert f"color:{TERRACOTTA};" in card and ">3,102 €</span>" in card
-    assert ">median per m²</span>" in card
+    assert ">median per\u00a0m²</span>" in card
     assert "<svg" in card
     assert "border-top:1px solid #F0EAE0" in card
     for value, label in (
@@ -283,7 +283,7 @@ def test_type_card_without_listings_or_without_a_surface():
     empty = view.type_card_html(None, "houses", "Toulon", None)
     assert "No live houses listed in Toulon yet." in empty and ">0 live</span>" in empty
     no_surface = view.type_card_html(_figures(median=None), "houses", "Toulon", None)
-    assert "<svg" not in no_surface and "no price per m²" in no_surface
+    assert "<svg" not in no_surface and "no price per\u00a0m²" in no_surface
 
 
 def test_month_charts_are_terracotta_and_low_sample_months_are_hollow_squares():
@@ -560,7 +560,7 @@ def test_page_in_french_translates_title_cards_and_captions(fake_data):
     assert any("disparaître de la vue sans avoir été vendue" in w.value for w in app.main.warning)
     texts = _markdown(app)
     assert any(f"2{NNBSP}380{NBSP}€" in text and TERRACOTTA in text for text in texts)
-    assert any(">médiane au m²</span>" in text for text in texts)
+    assert any(">médiane au\u00a0m²</span>" in text for text in texts)
     assert any(">40 en ligne</span>" in text for text in texts)
     assert any("Pas encore d&#x27;annonce en ligne pour les maisons à Toulon." in t for t in texts)
     assert any(">Collecte depuis nov. 2026</span>" in text for text in texts)
@@ -633,7 +633,7 @@ def test_french_grammar_of_the_page_2_sentences():
         assert view.not_counted_lines(stats, shown) == [
             "1 annonce en ligne d'autres types (immeubles, parkings) ou hors des douze "
             "communes : dans le décompte, sans prix.",
-            "1 annonce ci-dessus sans surface, donc sans prix au m².",
+            "1 annonce ci-dessus sans surface, donc sans prix au\u00a0m².",
             "Filtres pièces ou DPE : 5 annonces hors sélection (autre valeur, ou non renseignée).",
             "Annonces marquées comme disparues (absentes de deux passages) : écartées, "
             "jamais présentées comme vendues.",
@@ -689,7 +689,7 @@ def test_month_charts_in_french_carry_the_french_chart_locale():
     median_tips = [tip["title"] for tip in median["layer"][0]["encoding"]["tooltip"]]
     assert median_tips == [
         "Mois",
-        "Médiane €/m²",
+        "Médiane\u00a0€/m²",
         "25e centile",
         "75e centile",
         "Annonces avec surface",

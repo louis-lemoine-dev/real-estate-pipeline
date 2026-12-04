@@ -244,7 +244,7 @@ def test_type_panel_has_a_row_per_type_with_a_gap_pill_or_no_data():
     house = _pair(commune=CARQUEIRANNE, segment="house")  # no listing
     panel = view.type_panel_html([_pair(), house], "Toulon")
 
-    assert "Median price per m², sold and asking" in panel
+    assert "Median price per\u00a0m², sold and asking" in panel
     assert "Sold (DVF)" in panel and "Asking (listings)" in panel
     assert '<div style="font-weight:600">Apartment</div>' in panel
     assert '<span class="tm-gap">+20.0 %</span>' in panel
@@ -459,8 +459,8 @@ def test_page_opens_on_toulon_apartments_with_the_four_cards(fake_data):
     assert app.title[0].value == "Asking versus sold · Toulon"
     assert _cards(app) == {
         "Asking above sold": ("+20.0 %", None, "Toulon apartments"),
-        "Sold median per m²": ("2,500 €", NAVY, "2,582 sales · 2025"),
-        "Asking median per m²": ("3,000 €", TERRACOTTA, "35 listings · 20 Nov 2026"),
+        "Sold median per\u00a0m²": ("2,500 €", NAVY, "2,582 sales · 2025"),
+        "Asking median per\u00a0m²": ("3,000 €", TERRACOTTA, "35 listings · 20 Nov 2026"),
         "Time between the two": ("≈ 11 months", None, "Sold data ends Dec 2025"),
     }
     assert [w.value for w in app.main.warning] == [
@@ -469,7 +469,7 @@ def test_page_opens_on_toulon_apartments_with_the_four_cards(fake_data):
     assert "Typical asking price next to the typical sold price" in _texts(app)
     assert not _badges(app)
     texts = _texts(app)
-    assert "Median price per m², sold and asking" in texts
+    assert "Median price per\u00a0m², sold and asking" in texts
     assert '<span class="tm-gap">+20.0 %</span>' in texts
     assert "None does yet: the first should come when DVF covers November 2026." in texts
     assert "**not a negotiation margin**" in texts
@@ -486,7 +486,7 @@ def test_both_types_are_read_and_the_readers_get_the_filters(fake_data):
     assert not app.exception
     assert app.title[0].value == "Asking versus sold · Le Revest-les-Eaux"
     assert _cards(app)["Asking above sold"][2] == "Le Revest-les-Eaux houses"
-    assert _cards(app)["Sold median per m²"][2] == "12 sales · 2024 – 2025"
+    assert _cards(app)["Sold median per\u00a0m²"][2] == "12 sales · 2024 – 2025"
     assert fake_data["comparables"][-2:] == [
         (LE_REVEST, "apartment", 24, LATEST),
         (LE_REVEST, "house", 24, LATEST),
@@ -513,7 +513,7 @@ def test_a_commune_without_listings_shows_no_gap(fake_data):
 
     assert not app.exception
     assert _cards(app)["Asking above sold"][0] == "—"
-    assert _cards(app)["Asking median per m²"][:3:2] == ("—", "No listings yet")
+    assert _cards(app)["Asking median per\u00a0m²"][:3:2] == ("—", "No listings yet")
     assert _cards(app)["Time between the two"][0] == "—"
     assert '<span class="tm-gap tm-muted-gap">No data</span>' in _texts(app)
     assert "No asking prices for Carqueiranne apartments yet, so there is no gap to show." in (
@@ -570,8 +570,12 @@ def test_page_in_french_translates_title_cards_and_note(fake_data):
     assert app.title[0].value == "Affiché vs Vendu · Toulon"
     assert _cards(app) == {
         "Écart affiché / vendu": (f"+20,0{NBSP}%", None, "appartements à Toulon"),
-        "Prix de vente médian au m²": (f"2{NNBSP}500{NBSP}€", NAVY, f"2{NNBSP}582 ventes · 2025"),
-        "Prix affiché médian au m²": (
+        "Prix de vente médian au\u00a0m²": (
+            f"2{NNBSP}500{NBSP}€",
+            NAVY,
+            f"2{NNBSP}582 ventes · 2025",
+        ),
+        "Prix affiché médian au\u00a0m²": (
             f"3{NNBSP}000{NBSP}€",
             TERRACOTTA,
             "35 annonces · 20 nov. 2026",
@@ -584,7 +588,7 @@ def test_page_in_french_translates_title_cards_and_note(fake_data):
     ]
     texts = _texts(app)
     assert "Le prix affiché typique à côté du prix de vente typique" in texts
-    assert "Prix médian au m², vendu et affiché" in texts
+    assert "Prix médian au\u00a0m², vendu et affiché" in texts
     assert "Vendu (DVF)" in texts and "Affiché (annonces)" in texts
     assert f'<span class="tm-gap">+20,0{NBSP}%</span>' in texts
     # Each row of the per-type panel is described for screen readers, in French.
@@ -633,7 +637,7 @@ def test_low_sample_and_a_commune_without_listings_in_french(fake_data):
         app.selectbox(key="cmp_commune").set_value(CARQUEIRANNE)
         app.selectbox(key="cmp_segment").set_value("apartment")
         app.run()
-    assert _cards(app)["Prix affiché médian au m²"][:3:2] == ("—", "Pas encore d&#x27;annonce")
+    assert _cards(app)["Prix affiché médian au\u00a0m²"][:3:2] == ("—", "Pas encore d&#x27;annonce")
     assert '<span class="tm-gap tm-muted-gap">Pas de données</span>' in _texts(app)
     assert (
         "Pas encore de prix affichés pour les appartements à Carqueiranne, donc pas d'écart "
@@ -692,9 +696,9 @@ def test_dot_rows_and_chart_in_french():
     }
     assert titles == {
         "Mois",
-        "Médiane vendue €/m²",
+        "Médiane vendue\u00a0€/m²",
         "Ventes",
-        "Médiane affichée €/m²",
+        "Médiane affichée\u00a0€/m²",
         "Annonces avec surface",
     }
 

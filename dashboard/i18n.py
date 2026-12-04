@@ -70,11 +70,22 @@ def resolve_language(query_value: str | None, browser_locale: str | None) -> str
     return DEFAULT
 
 
+# "m²" never starts a line on its own: it is held to the word before it ("au m²",
+# "62 m²") by a no-break space, in both languages. French also holds € and % to their
+# number ("2 823 € le m²"), as the number formats already do (formatting.py).
+UNIT_M2 = "\u00a0m²"
+_FRENCH_UNITS = (" €", " %")
+
+
 def t(key: str, **values: object) -> str:
     """The text for `key` in the current language, with its {placeholders} filled."""
     english, french = TEXTS[key]
     text = french if is_french() else english
-    return text.format(**values) if values else text
+    text = text.format(**values) if values else text
+    if is_french():
+        for unit in _FRENCH_UNITS:
+            text = text.replace(unit, "\u00a0" + unit[1:])
+    return text.replace(" m²", UNIT_M2)
 
 
 def t_count(key: str, items: int, /, **values: object) -> str:
@@ -158,6 +169,22 @@ def located(commune_name: str) -> str:
     return in_commune(commune_name) if is_french() else f"in {commune_name}"
 
 
+def within(commune_name: str) -> str:
+    """ "within Toulon" / "à Toulon", "au Pradet"."""
+    return in_commune(commune_name) if is_french() else f"within {commune_name}"
+
+
+def of_place(commune_name: str, segment: str, count: int = 2) -> str:
+    """What sales or listings are of, inside a sentence: "Toulon apartments" ("Toulon
+    apartment" for one) / "d'appartements à Toulon", "de maisons au Pradet"."""
+    if is_french():
+        plural = segment_plural(segment)
+        article = "d'" if plural[0] in "aeiouéè" else "de "
+        return f"{article}{plural} {in_commune(commune_name)}"
+    noun = segment_label(segment).lower() if count == 1 else segment_plural(segment)
+    return f"{commune_name} {noun}"
+
+
 def place(commune_name: str, segment: str) -> str:
     """ "Toulon apartments" / "appartements à Toulon", "maisons au Pradet"."""
     if is_french():
@@ -214,10 +241,6 @@ TEXTS: dict[str, tuple[str, str]] = {
     "frame.footer.listings": (
         "Listings: ParuVendu, as of {date}.",
         "Annonces : ParuVendu, au {date}.",
-    ),
-    "frame.not_translated": (
-        "This page is not translated yet.",
-        "Cette page n'est pas encore traduite : elle s'affiche en anglais.",
     ),
     "frame.footer.no_listings": (
         "Listings: ParuVendu, none recorded yet.",
@@ -619,5 +642,302 @@ TEXTS: dict[str, tuple[str, str]] = {
         "vente (les données de vente n'ont pas d'adresse, et une annonce qui disparaît n'est "
         "pas forcément vendue). L'écart contient aussi l'évolution des prix dans le "
         "temps{dates} et un mélange de biens différent.",
+    ),
+    # Page 4, check a price: form
+    "check.mode.buy": ("I am buying", "J'achète"),
+    "check.mode.sell": ("I am selling", "Je vends"),
+    "check.mode": ("I am", "Je"),
+    "check.unit.total": ("Total price", "Prix total"),
+    "check.unit.m2": ("Per m²", "Au m²"),
+    "check.unit": ("Show prices as", "Afficher les prix en"),
+    "check.surface": ("Surface (m²)", "Surface (m²)"),
+    "check.price.buy": ("Advertised price (€)", "Prix affiché (€)"),
+    "check.price.sell": ("Price you hope for (€)", "Prix espéré (€)"),
+    "check.sidebar": (
+        "Type the figures of any property, even one that is not on ParuVendu. Nothing is saved.",
+        "Saisissez les chiffres de n'importe quel bien, même absent de ParuVendu. Rien "
+        "n'est enregistré.",
+    ),
+    "check.subtitle": (
+        "How the market prices a property, from recent sales and current listings of the "
+        "same commune and type.",
+        "Comment le marché évalue un bien, d'après les ventes récentes et les annonces "
+        "actuelles de la même commune et du même type.",
+    ),
+    "check.banner": (
+        "**Read with care.** Listing figures come from listings we can still see, which may "
+        "already be sold. A commune or type with fewer than 30 sales or listings shows a "
+        "low-sample tag next to its figures.",
+        "**À lire avec prudence.** Les chiffres des annonces viennent des annonces encore "
+        "visibles, dont certaines sont peut-être déjà vendues. Une commune ou un type avec "
+        "moins de 30 ventes ou annonces porte l'étiquette «\u00a0Échantillon faible\u00a0» à "
+        "côté de ses chiffres.",
+    ),
+    "check.not_in_data": (
+        "floor, condition, view and exact location",
+        "l'étage, l'état, la vue et l'emplacement exact",
+    ),
+    "check.position.below": ("below the range", "sous la fourchette"),
+    "check.position.inside": ("inside the range", "dans la fourchette"),
+    "check.position.above": ("above the range", "au-dessus de la fourchette"),
+    # Page 4: cards
+    "check.per_m2": ("{amount} € per m²", "{amount} € le m²"),
+    "check.gap.none": ("No typical sale to compare with", "Pas de vente typique à comparer"),
+    "check.gap.same": ("About the typical sale", "Proche de la vente typique"),
+    "check.gap.above": ("About {amount} above", "Environ {amount} au-dessus"),
+    "check.gap.below": ("About {amount} below", "Environ {amount} en dessous"),
+    "check.card.advertised": ("Advertised at", "Affiché à"),
+    "check.card.market": ("The market prices it at", "Le marché l'estime à"),
+    "check.card.typical": ("Typical sale ≈ {amount}", "Vente typique ≈ {amount}"),
+    "check.card.vs_typical": ("Advertised vs typical sale", "Affiché vs vente typique"),
+    "check.hoped.none": ("No sale to compare with", "Aucune vente à comparer"),
+    "check.hoped.same": ("about the typical sale", "proche de la vente typique"),
+    "check.hoped.above": ("{percent} above typical", "{percent} au-dessus de la vente typique"),
+    "check.hoped.below": ("{percent} below typical", "{percent} sous la vente typique"),
+    "check.card.expect": ("You can expect roughly", "Vous pouvez espérer environ"),
+    "check.card.expect.sub": (
+        "Middle half of {period} sales, for {surface} m²",
+        "Moitié centrale des ventes de {period}, pour {surface} m²",
+    ),
+    "check.card.likely": ("Most likely around", "Le plus probable : environ"),
+    "check.card.likely.none": ("No typical sale", "Pas de vente typique"),
+    "check.card.likely.sub": (
+        "The typical sale, {amount} € per m²",
+        "La vente typique, {amount} € le m²",
+    ),
+    "check.card.hoped": ("Your hoped-for price", "Votre prix espéré"),
+    "check.low_sample": ("Low sample ({counts})", "Échantillon faible ({counts})"),
+    "check.low_sample.help": (
+        "Fewer than 30 sales or 30 listings with a surface on one side: the figures are "
+        "shown, but they can move a lot.",
+        "Moins de 30 ventes ou de 30 annonces avec surface d'un côté : les chiffres sont "
+        "affichés, mais ils peuvent varier beaucoup.",
+    ),
+    # Page 4: where the price sits
+    "check.where.buy": ("Where this price sits", "Où se situe ce prix"),
+    "check.where.sell": ("Where your price sits", "Où se situe votre prix"),
+    "check.for_surface": (", for {surface} m²", ", pour {surface} m²"),
+    "check.row.sold": ("Sold, {period}", "Vendu, {period}"),
+    "check.row.asking": ("Asking, {month}", "Affiché, {month}"),
+    "check.row.asking.undated": ("Asking", "Affiché"),
+    "check.row.competition": ("Your competition", "Votre concurrence"),
+    "check.row.no_sales": ("No sales", "Aucune vente"),
+    "check.row.no_sales.text": (
+        "No sale of {of_place} in this window.",
+        "Aucune vente {of_place} sur cette période.",
+    ),
+    "check.row.no_listings": ("No listings", "Aucune annonce"),
+    "check.row.no_listings.text": (
+        "No listings for {place} yet.",
+        "Pas encore d'annonce pour les {place}.",
+    ),
+    "check.price_name.buy": ("this price", "ce prix"),
+    "check.price_name.sell": ("your price", "votre prix"),
+    "check.legend.buy": ("This price", "Ce prix"),
+    "check.legend.sell": ("Your price", "Votre prix"),
+    "check.legend.shaded": (
+        "Shaded: middle half (25th–75th pct)",
+        "En grisé : moitié centrale (25e–75e)",
+    ),
+    "check.legend.marks": ("Dot / square: typical (median)", "Point / carré : typique (médiane)"),
+    "check.describe": (
+        "{name}: typical range {low} to {high} {unit}, median {median}{where}",
+        "{name} : fourchette courante de {low} à {high} {unit}, médiane {median}{where}",
+    ),
+    "check.describe.where": (
+        "; {price_name} of {value} is {position}",
+        " ; {price_name} de {value} est {position}",
+    ),
+    "check.describe.not_placed": ("not placed", "non situé"),
+    "check.describe.sold": ("Sold prices", "Prix de vente"),
+    "check.describe.asking": ("Asking prices", "Prix affichés"),
+    "check.describe.euros": ("euros", "euros"),
+    "check.describe.euros_m2": ("euros per square metre", "euros le mètre carré"),
+    # Page 4: the beige panels
+    "check.anchor.title": (
+        "A range from our data to anchor your offer",
+        "Une fourchette tirée des données pour appuyer votre offre",
+    ),
+    "check.anchor.end": (
+        "This is a range from data, not advice: {not_in_data} are not in the data.",
+        "C'est une fourchette tirée des données, pas un conseil : {not_in_data} ne figurent "
+        "pas dans les données.",
+    ),
+    "check.anchor.none": (
+        "There is no sale of {of_place} in {period} to compare with. {end}",
+        "Il n'y a aucune vente {of_place} en {period} à comparer. {end}",
+    ),
+    "check.anchor.lead.apartment": (
+        "Recent sales of {of_place} put a {surface} m² flat at **{range}**, "
+        "typically **{typical}**. ",
+        "Les ventes récentes {of_place} situent un appartement de {surface} m² à **{range}**, "
+        "typiquement **{typical}**. ",
+    ),
+    "check.anchor.lead.house": (
+        "Recent sales of {of_place} put a {surface} m² house at **{range}**, typically "
+        "**{typical}**. ",
+        "Les ventes récentes {of_place} situent une maison de {surface} m² à **{range}**, "
+        "typiquement **{typical}**. ",
+    ),
+    "check.anchor.same": (
+        "This one is advertised at about the typical sale",
+        "Ce bien est affiché à peu près au prix de la vente typique",
+    ),
+    "check.anchor.above": (
+        "This one is advertised about {amount} ({percent}) above the typical sale",
+        "Ce bien est affiché environ {amount} ({percent}) au-dessus de la vente typique",
+    ),
+    "check.anchor.below": (
+        "This one is advertised about {amount} ({percent}) below the typical sale",
+        "Ce bien est affiché environ {amount} ({percent}) sous la vente typique",
+    ),
+    "check.anchor.asking.none": (". ", ". "),
+    "check.anchor.asking.same": (
+        ", and in line with what similar listings ask today. ",
+        ", et proche de ce que demandent aujourd'hui les annonces similaires. ",
+    ),
+    "check.anchor.asking.above": (
+        ", and {percent} above what similar listings ask today. ",
+        ", et {percent} au-dessus de ce que demandent aujourd'hui les annonces similaires. ",
+    ),
+    "check.anchor.asking.below": (
+        ", and {percent} below what similar listings ask today. ",
+        ", et {percent} sous ce que demandent aujourd'hui les annonces similaires. ",
+    ),
+    "check.why.title": ("Why this range", "Pourquoi cette fourchette"),
+    "check.why.none": (
+        "No {of_place} were resold in {period}, so there is no range.",
+        "Aucune revente {of_place} en {period}, donc pas de fourchette.",
+    ),
+    "check.why.count.one": (
+        "{count} {of_place} was resold in {period} (new-build left out).",
+        "{count} revente {of_place} en {period} (neuf exclu).",
+    ),
+    "check.why.count.many": (
+        "{count} {of_place} were resold in {period} (new-build left out).",
+        "{count} reventes {of_place} en {period} (neuf exclu).",
+    ),
+    "check.why.half": (
+        "Half of them sold between {q25} and {q75} € per m². For {surface}, that is about "
+        "{low} to {high} €.",
+        "La moitié des ventes se situe entre {q25} et {q75} € le m². Pour {surface}, cela "
+        "fait environ {low} à {high} €.",
+    ),
+    "check.why.typical": (
+        "The typical sale was {median} € per m², about {total} € for {surface}.",
+        "La vente typique était à {median} € le m², soit environ {total} € pour {surface}.",
+    ),
+    "check.why.no_asking": (
+        "No live listing of {of_place} today, so no competition to show.",
+        "Aucune annonce en ligne {of_place} aujourd'hui, donc pas de concurrence à montrer.",
+    ),
+    "check.why.asking.one": (
+        "Today, {listings} asks {q25} to {q75} € per m² ({low} to {high} €): it is your "
+        "competition.",
+        "Aujourd'hui, {listings} demande de {q25} à {q75} € le m² ({low} à {high} €) : "
+        "c'est votre concurrence.",
+    ),
+    "check.why.asking.many": (
+        "Today, {listings} ask {q25} to {q75} € per m² ({low} to {high} €): they are your "
+        "competition.",
+        "Aujourd'hui, {listings} demandent de {q25} à {q75} € le m² ({low} à {high} €) : "
+        "c'est votre concurrence.",
+    ),
+    "check.similar.one": ("{count} similar listing", "{count} annonce similaire"),
+    "check.similar.many": ("{count} similar listings", "{count} annonces similaires"),
+    "check.why.not_in_data": (
+        "Not in the data: {not_in_data} {within}. A property can sit outside the range for "
+        "good reasons.",
+        "Absents des données : {not_in_data} {within}. Un bien peut sortir de la fourchette "
+        "pour de bonnes raisons.",
+    ),
+    # Page 5, opportunities: sidebar
+    "opp.surface_from": ("Surface from (m²)", "Surface de (m²)"),
+    "opp.surface_to": ("to (m²)", "à (m²)"),
+    "opp.order": ("Order by", "Trier par"),
+    "opp.order.gap": ("Furthest below the sold median", "Le plus sous la médiane des ventes"),
+    "opp.order.price_per_m2": ("Price per m², low to high", "Prix au m², croissant"),
+    "opp.order.newest": ("Newest first", "Plus récentes d'abord"),
+    # Page 5: title, banner, panels
+    "opp.subtitle": (
+        "Live listings ordered by how far their price per m² is below the sold median for "
+        "their commune and type.",
+        "Les annonces en ligne, classées selon l'écart de leur prix au m² sous la médiane "
+        "des ventes de leur commune et de leur type.",
+    ),
+    "opp.banner": (
+        '**"Live" does not mean "still for sale".** Only about 140 Toulon results are '
+        "reachable and the list shifts between runs. A low price per m² can also reflect "
+        "condition, floor or view, which the data does not know.",
+        "**«\u00a0En ligne\u00a0» ne veut pas dire «\u00a0encore à vendre\u00a0».** Seuls environ "
+        "140 résultats pour Toulon sont accessibles et la liste change d'un passage à "
+        "l'autre. Un prix au m² bas peut aussi tenir à l'état, à l'étage ou à la vue, que "
+        "les données ignorent.",
+    ),
+    "opp.bad_range": (
+        "“Surface from” ({low} m²) is above “to” ({high} m²): no listing can match. Change "
+        "one of the two.",
+        "«\u00a0Surface de\u00a0» ({low} m²) dépasse «\u00a0à\u00a0» ({high} m²) : aucune "
+        "annonce ne peut correspondre. Modifiez l'une des deux valeurs.",
+    ),
+    "opp.how.title": ("How the order works", "Comment fonctionne le classement"),
+    "opp.how": (
+        "A plain rule: each listing's price per m² against the sold median of its commune and "
+        "type over {period}. The gap is information, not a verdict, so it carries no red or "
+        "green. The sold median covers all sizes: small flats usually sell for more per m², "
+        "so a size range narrows the listings, not the median.",
+        "Une règle simple : le prix au m² de chaque annonce comparé à la médiane des ventes "
+        "de sa commune et de son type sur {period}. L'écart est une information, pas un "
+        "verdict : il n'est ni rouge ni vert. La médiane des ventes couvre toutes les "
+        "surfaces : les petits appartements se vendent souvent plus cher au m², donc une "
+        "plage de surface réduit les annonces, pas la médiane.",
+    ),
+    "opp.later.title": ("Later", "Plus tard"),
+    "opp.later": (
+        "An AI score per listing is planned for a later phase and would appear as an extra "
+        "column here. It is not part of this version.",
+        "Un score IA par annonce est prévu pour une phase ultérieure et apparaîtrait ici "
+        "comme une colonne de plus. Il ne fait pas partie de cette version.",
+    ),
+    # Page 5: the summary line
+    "opp.range.from": ("from {low} m²", "à partir de {low} m²"),
+    "opp.range.to": ("up to {high} m²", "jusqu'à {high} m²"),
+    "opp.summary.ranked": ("{count} {place} with a surface", "{count} {place} avec surface"),
+    "opp.summary.no_surface.one": (
+        "{count} without a surface is not ranked",
+        "{count} sans surface, hors classement",
+    ),
+    "opp.summary.no_surface.many": (
+        "{count} without a surface are not ranked",
+        "{count} sans surface, hors classement",
+    ),
+    "opp.summary.outside": ("{count} outside {range}", "{count} hors de la plage {range}"),
+    "opp.summary.no_median": (
+        "No sold median for {place} in {period}, so listings are ordered by price per m².",
+        "Pas de médiane des ventes pour les {place} en {period} : les annonces sont classées "
+        "par prix au m².",
+    ),
+    "opp.summary.compared": (
+        "Compared with: sold median {median}, {place}, {period} ({sales})",
+        "Comparé à : médiane des ventes {median}, {place}, {period} ({sales})",
+    ),
+    # Page 5: the table
+    "opp.col.listing": ("Listing", "Annonce"),
+    "opp.col.surface": ("Surface", "Surface"),
+    "opp.col.price": ("Price", "Prix"),
+    "opp.col.gap": ("Vs sold median", "Écart à la médiane"),
+    "opp.col.first_seen": ("First seen", "Première vue"),
+    "opp.drops.none": ("none", "aucune"),
+    "opp.footer": (
+        "Showing {count} of {count} · each listing links to its ParuVendu page",
+        "{count} sur {count} affichées · chaque annonce renvoie à sa page ParuVendu",
+    ),
+    "opp.empty.range": (
+        "No {place} with a surface {range}.",
+        "Pas d'annonce avec surface {range} pour les {place}.",
+    ),
+    "opp.empty.no_surface": (
+        "No {place} with a surface, so none can be ranked.",
+        "Aucune annonce avec surface pour les {place} : rien à classer.",
     ),
 }

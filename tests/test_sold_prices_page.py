@@ -329,7 +329,7 @@ def test_page_opens_on_toulon_apartments_with_the_key_figures(fake_data):
     assert not app.exception
     assert app.title[0].value == "Sold prices · Toulon apartments"
     assert _cards(app) == {
-        "Median price per m²": ("2,692 €", "1 Jan – 31 Dec 2025"),
+        "Median price per\u00a0m²": ("2,692 €", "1 Jan – 31 Dec 2025"),
         "Typical range (25th–75th pct)": ("2,123 – 3,415 €", "Half of the sales fall here"),
         "Sales behind these figures": ("2,582", "Above the 30-sale threshold"),
         "Change vs 2024": ("+3.2 %", "2,609 → 2,692 €"),
@@ -420,7 +420,7 @@ def test_page_in_french_translates_title_cards_and_numbers(fake_data):
     assert not app.exception
     assert app.title[0].value == "Prix de vente · appartements à Toulon"
     assert _cards(app) == {
-        "Prix médian au m²": (f"2{NNBSP}692{NBSP}€", "1er janv. – 31 déc. 2025"),
+        "Prix médian au\u00a0m²": (f"2{NNBSP}692{NBSP}€", "1er janv. – 31 déc. 2025"),
         "Fourchette courante (25e–75e)": (
             f"2{NNBSP}123 – 3{NNBSP}415{NBSP}€",
             "La moitié des ventes s&#x27;y trouve",
@@ -429,7 +429,7 @@ def test_page_in_french_translates_title_cards_and_numbers(fake_data):
         "Évolution vs 2024": (f"+3,2{NBSP}%", f"2{NNBSP}609 → 2{NNBSP}692{NBSP}€"),
     }
     texts = _page_texts(app)
-    assert "Prix médian au m², par année" in texts
+    assert "Prix médian au\u00a0m², par année" in texts
     assert "Ventes par année" in texts
     leftovers = [text for text in texts if ENGLISH_GIVEAWAYS.search(text)]
     assert leftovers == []
@@ -462,7 +462,7 @@ def test_low_sample_and_quarters_in_french(fake_data):
     badges = [item.value for item in app.markdown if "Échantillon faible (27 ventes)" in item.value]
     assert badges
     texts = _page_texts(app)
-    assert "Prix médian au m², par trimestre" in texts
+    assert "Prix médian au\u00a0m², par trimestre" in texts
     assert any("T2 2025" in text for text in texts)  # quarters are "T", not "Q"
 
 
@@ -473,7 +473,7 @@ def test_trend_chart_in_french_carries_the_french_chart_locale(fake_data):
     tooltip_titles = [tip["title"] for tip in spec["layer"][2]["encoding"]["tooltip"]]
     assert tooltip_titles == [
         "Période",
-        "Médiane €/m²",
+        "Médiane\u00a0€/m²",
         "25e centile",
         "75e centile",
         "Ventes",

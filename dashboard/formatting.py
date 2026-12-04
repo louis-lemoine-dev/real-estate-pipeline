@@ -103,11 +103,11 @@ def euro_range(low: float | None, high: float | None) -> str:
     return f"{number(low)} – {euros(high)}"
 
 
-def percent(value: float | None, decimals: int = 1) -> str:
-    """15.24 -> "+15.2 %" / "+15,2 %"; no value -> "—"."""
+def percent(value: float | None, decimals: int = 1, sign: bool = True) -> str:
+    """15.24 -> "+15.2 %" / "+15,2 %" ("15.2 %" with sign=False); no value -> "—"."""
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return DASH
-    return f"{number(value, decimals, sign=True)}{NBSP if is_french() else ' '}%"
+    return f"{number(value, decimals, sign=sign)}{NBSP if is_french() else ' '}%"
 
 
 def _lang() -> str:

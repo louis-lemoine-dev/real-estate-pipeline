@@ -13,7 +13,7 @@ import data_access
 import opportunities_view as view
 import streamlit as st
 import ui
-from i18n import SEGMENTS, segment_label
+from i18n import SEGMENTS, segment_label, t
 
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 from real_estate_pipeline.analysis.opportunities import Order, rank_listings
@@ -24,42 +24,38 @@ listings = data_access.read_or_stop(data_access.live_listings)
 # --- Filters (sidebar) -----------------------------------------------------------
 with st.sidebar:
     segment = st.selectbox(
-        "Property type",
+        t("common.type"),
         list(SEGMENTS),
         format_func=segment_label,
         key="opp_segment",
     )
     commune = st.selectbox(
-        "Commune",
+        t("common.commune"),
         view.commune_options(listings),
         format_func=COMMUNE_NAMES.__getitem__,
         key="opp_commune",
     )
     low, high = st.columns(2)
     surface_min = low.number_input(
-        "Surface from (m²)", min_value=0, max_value=10_000, value=None, step=5, key="opp_min"
+        t("opp.surface_from"), min_value=0, max_value=10_000, value=None, step=5, key="opp_min"
     )
     surface_max = high.number_input(
-        "to (m²)", min_value=0, max_value=10_000, value=None, step=5, key="opp_max"
+        t("opp.surface_to"), min_value=0, max_value=10_000, value=None, step=5, key="opp_max"
     )
     order = st.selectbox(
-        "Order by",
-        list(view.ORDER_LABELS),
-        format_func=view.ORDER_LABELS.__getitem__,
+        t("opp.order"),
+        list(view.ORDERS),
+        format_func=view.order_label,
         key="opp_order",
     )
 
-ui.page_header("Opportunities", view.SUBTITLE)
-st.warning(view.BANNER, icon=":material/warning:")
+ui.page_header(t("frame.nav.opportunities"), view.subtitle())
+st.warning(view.banner(), icon=":material/warning:")
 
 sold = data_access.read_or_stop(data_access.sold_comparables, commune, segment, 12, latest)
 surface_range = view.range_text(surface_min, surface_max)
 if surface_min is not None and surface_max is not None and surface_min > surface_max:
-    st.info(
-        f"“Surface from” ({surface_min} m²) is above “to” ({surface_max} m²): no listing can "
-        "match. Change one of the two.",
-        icon=":material/info:",
-    )
+    st.info(view.bad_range_text(surface_min, surface_max), icon=":material/info:")
     st.stop()
 
 result = rank_listings(listings, sold, surface_min, surface_max, cast(Order, order))
@@ -84,8 +80,8 @@ with st.container(key=f"{ui.PANEL}listings"):
 # --- How the order works, and what comes later ---------------------------------------
 left, right = st.columns(2)
 with left.container(key=f"{ui.PANEL}how", height="stretch"):
-    ui.html(f'<div style="font-size:15px;font-weight:600">{view.HOW_TITLE}</div>')
+    ui.html(f'<div style="font-size:15px;font-weight:600">{view.how_title()}</div>')
     ui.html(f'<div style="font-size:14px;line-height:1.6">{view.how_text(result)}</div>')
 with right.container(key=f"{ui.PANEL}later", height="stretch"):
-    ui.html(f'<div style="font-size:15px;font-weight:600">{view.LATER_TITLE}</div>')
-    ui.html(f'<div style="font-size:14px;line-height:1.6">{view.LATER_TEXT}</div>')
+    ui.html(f'<div style="font-size:15px;font-weight:600">{view.later_title()}</div>')
+    ui.html(f'<div style="font-size:14px;line-height:1.6">{view.later_text()}</div>')

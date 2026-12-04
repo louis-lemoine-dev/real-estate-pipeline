@@ -89,9 +89,9 @@ def test_icon_data_uri_is_an_encoded_stroke_svg():
 
 
 def test_card_has_label_value_and_sub_line():
-    card = ui.card_html("Sold median per m²", "2,692 €", "2,582 sales · 2025", color=NAVY)
+    card = ui.card_html("Sold median per\u00a0m²", "2,692 €", "2,582 sales · 2025", color=NAVY)
     assert card == (
-        '<div class="tm-card"><div class="tm-lbl">Sold median per m²</div>'
+        '<div class="tm-card"><div class="tm-lbl">Sold median per\u00a0m²</div>'
         f'<div class="tm-val" style="color:{NAVY}">2,692 €</div>'
         '<div class="tm-sub">2,582 sales · 2025</div></div>'
     )

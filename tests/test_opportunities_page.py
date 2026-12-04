@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import data_access
+import i18n
 import opportunities_view as view
 import pandas as pd
 import pytest
@@ -115,11 +116,11 @@ def test_commune_options_list_communes_with_listings_toulon_first():
 @pytest.mark.parametrize(
     ("low", "high", "text"),
     [
-        (25, 90, "25–90 m²"),
-        (25, None, "from 25 m²"),
-        (None, 90, "up to 90 m²"),
+        (25, 90, "25–90\u00a0m²"),
+        (25, None, "from 25\u00a0m²"),
+        (None, 90, "up to 90\u00a0m²"),
         (None, None, None),
-        (25.5, 90, "25.5–90 m²"),
+        (25.5, 90, "25.5–90\u00a0m²"),
     ],
 )
 def test_range_text(low, high, text):
@@ -130,8 +131,8 @@ def test_small_texts():
     assert view.listing_label("Appartement", TOULON) == "Apartment, Toulon"
     assert view.listing_label("Villa", TOULON) == "Villa, Toulon"
     assert view.listing_label("Maison", LE_REVEST) == "House, Le Revest-les-Eaux"
-    assert view.surface_text(48.0) == "48 m²"
-    assert view.surface_text(47.5) == "47.5 m²"
+    assert view.surface_text(48.0) == "48\u00a0m²"
+    assert view.surface_text(47.5) == "47.5\u00a0m²"
     assert [view.drops_text(n) for n in (0, 1, 3)] == ["none", "1 drop", "3 drops"]
 
 
@@ -155,14 +156,16 @@ def test_summary_line():
 
 
 def test_summary_line_with_a_range_a_thin_sold_side_and_no_median():
-    ranged = view.summary_html(rank_listings(SAMPLE, _sold(count=12), surface_min=48), "from 48 m²")
-    assert "<b>2</b> Toulon apartments with a surface, from 48 m²" in ranged
-    assert "1 outside from 48 m²" in ranged
+    ranged = view.summary_html(
+        rank_listings(SAMPLE, _sold(count=12), surface_min=48), "from 48\u00a0m²"
+    )
+    assert "<b>2</b> Toulon apartments with a surface, from 48\u00a0m²" in ranged
+    assert "1 outside from 48\u00a0m²" in ranged
     assert "(12 sales)" in ranged and "tm-chip" in ranged
     none = view.summary_html(rank_listings(SAMPLE, _sold(median=None, count=0)), None)
     assert (
         "No sold median for Toulon apartments in 2025, so listings are ordered by price "
-        "per m²." in none
+        "per\u00a0m²." in none
     )
 
 
@@ -176,11 +179,11 @@ def test_table_rows():
         '<a href="https://www.paruvendu.fr/a/L1" target="_blank" rel="noopener noreferrer">'
         "Apartment, Toulon</a>" in first
     )
-    assert ">50 m²<" in first and ">3<" in first and ">100,000 €<" in first
+    assert ">50\u00a0m²<" in first and ">3<" in first and ">100,000 €<" in first
     assert f'color:{TERRACOTTA};font-weight:600">2,000<' in first
     assert '<span class="tm-gap">-20.0 %</span>' in first
     assert ">2 drops<" in first and ">20 Nov<" in first
-    assert ">—<" in rows[2] and ">47.5 m²<" in rows[2]  # L2, no room count
+    assert ">—<" in rows[2] and ">47.5\u00a0m²<" in rows[2]  # L2, no room count
     assert html.count("<th scope") == 9
 
 
@@ -197,7 +200,10 @@ def test_footer_and_empty_texts():
     no_live = rank_listings(SAMPLE, _sold(commune=LE_REVEST))
     assert view.empty_text(no_live, None) == "No live apartments listed in Le Revest-les-Eaux yet."
     out = rank_listings(SAMPLE, _sold(), surface_min=200)
-    assert view.empty_text(out, "from 200 m²") == "No Toulon apartments with a surface from 200 m²."
+    assert (
+        view.empty_text(out, "from 200\u00a0m²")
+        == "No Toulon apartments with a surface from 200\u00a0m²."
+    )
     only_without = rank_listings(_live({"surface_m2": None}), _sold())
     assert view.empty_text(only_without, None) == (
         "No Toulon apartments with a surface, so none can be ranked."
@@ -267,12 +273,12 @@ def test_page_opens_on_toulon_apartments_furthest_below_first(fake_data):
 
     assert not app.exception
     assert app.title[0].value == "Opportunities"
-    assert view.SUBTITLE in _texts(app)
-    assert [w.value for w in app.main.warning] == [view.BANNER]
+    assert view.subtitle() in _texts(app)
+    assert [w.value for w in app.main.warning] == [view.banner()]
     assert _row_ids(app) == ["L1", "L3", "L2"]
     assert view.summary_html(_ranked(), None) in _texts(app)
     assert view.footer_text(_ranked()) in _texts(app)
-    assert view.how_text(_ranked()) in _texts(app) and view.LATER_TEXT in _texts(app)
+    assert view.how_text(_ranked()) in _texts(app) and view.later_text() in _texts(app)
     assert app.selectbox(key="opp_commune").options == ["Toulon", "Le Revest-les-Eaux"]
     assert app.number_input(key="opp_min").value is None
     assert app.number_input(key="opp_max").value is None
@@ -291,7 +297,7 @@ def test_type_commune_and_size_filters_reach_the_result(fake_data):
     app = run_page()
     app.number_input(key="opp_min").set_value(48).run()
     assert _row_ids(app) == ["L1", "L3"]
-    assert "1 outside from 48 m²" in _texts(app)
+    assert "1 outside from 48\u00a0m²" in _texts(app)
 
     app.number_input(key="opp_min").set_value(None)
     app.selectbox(key="opp_segment").set_value("house")
@@ -354,3 +360,127 @@ def test_the_listings_reader_returns_what_the_analysis_function_gives(monkeypatc
 
     assert data_access.live_listings().equals(SAMPLE)
     st.cache_data.clear()
+
+
+# --- In French (task 4.2.9c) ---------------------------------------------------------
+
+NNBSP = "\u202f"  # narrow no-break space: French thousands separator
+NBSP = "\u00a0"
+ENGLISH_GIVEAWAYS = re.compile(
+    r"\b(listings?|Listing|sales?|[Mm]edian|Showing|Price|Rooms|First seen|none|drops?|"
+    r"Later|How the order|apartments|houses|Compared|Apartment|House|ranked)\b"
+)
+
+
+def run_page_in_french() -> AppTest:
+    app = AppTest.from_file(APP, default_timeout=30)
+    app.query_params["lang"] = "fr"
+    app.run()
+    with i18n.use("fr"):  # the runner words the choices in the test's thread
+        app.switch_page(PAGE).run()
+    return app
+
+
+def _visible_text(app: AppTest) -> str:
+    """What a visitor reads in the main area: tags stripped, stylesheets left out."""
+    blocks = [item.value for item in app.main.title] + [w.value for w in app.main.warning]
+    blocks += [b for b in _html(app.main) if not b.lstrip().startswith("<style")]
+    return re.sub(r"<[^>]+>", " ", " ".join(blocks))
+
+
+def test_page_in_french(fake_data):
+    app = run_page_in_french()
+
+    assert not app.exception
+    assert app.title[0].value == "Opportunités"
+    assert app.main.warning[0].value.startswith(
+        "**«\u00a0En ligne\u00a0» ne veut pas dire «\u00a0encore à vendre\u00a0».**"
+    )
+    texts = _texts(app)
+    assert "<b>3</b> appartements à Toulon avec surface" in texts
+    assert "1 sans surface, hors classement" in texts
+    assert (
+        f'Comparé à : médiane des ventes <b style="color:{NAVY}">2{NNBSP}500{NBSP}€/m²</b>, '
+        f"appartements à Toulon, 2025 (2{NNBSP}582 ventes)" in texts
+    )
+    assert "3 sur 3 affichées · chaque annonce renvoie à sa page ParuVendu" in texts
+    assert "Comment fonctionne le classement" in texts and "Plus tard" in texts
+    assert "Un score IA par annonce" in texts
+    assert _row_ids(app) == ["L1", "L3", "L2"]  # the same order in either language
+    assert ENGLISH_GIVEAWAYS.findall(_visible_text(app)) == []
+
+
+def test_sidebar_labels_and_orders_in_french(fake_data):
+    app = run_page_in_french()
+
+    assert app.selectbox(key="opp_segment").label == "Type de bien"
+    assert app.number_input(key="opp_min").label == "Surface de (m²)"
+    assert app.number_input(key="opp_max").label == "à (m²)"
+    order = app.selectbox(key="opp_order")
+    assert order.label == "Trier par"
+    assert order.options == [
+        "Le plus sous la médiane des ventes",
+        f"Prix au{NBSP}m², croissant",
+        "Plus récentes d'abord",
+    ]
+    with i18n.use("fr"):
+        app.selectbox(key="opp_order").set_value("newest").run()
+    assert _row_ids(app) == ["L3", "L1", "L2"]
+
+
+def test_a_reversed_size_range_says_so_in_french(fake_data):
+    app = run_page_in_french()
+    with i18n.use("fr"):
+        app.number_input(key="opp_min").set_value(90)
+        app.number_input(key="opp_max").set_value(25)
+        app.run()
+
+    assert [info.value for info in app.main.info] == [
+        f"«{NBSP}Surface de{NBSP}» (90{NBSP}m²) dépasse «{NBSP}à{NBSP}» (25{NBSP}m²) : aucune "
+        "annonce ne peut correspondre. Modifiez l'une des deux valeurs."
+    ]
+
+
+def test_table_in_french():
+    with i18n.use("fr"):
+        html = view.table_html(_ranked())
+    rows = re.findall(r"<tr><td.*?</tr>", html)
+    first = rows[0]
+    assert ">Appartement, Toulon</a>" in first  # ParuVendu's own label, kept in French
+    assert f">50{NBSP}m²<" in first and f">100{NNBSP}000{NBSP}€<" in first
+    assert f'font-weight:600">2{NNBSP}000<' in first
+    assert f'<span class="tm-gap">-20,0{NBSP}%</span>' in first
+    assert ">2 baisses<" in first and ">20 nov.<" in first
+    assert f">47,5{NBSP}m²<" in rows[2]
+    headers = re.findall(r'<th scope="col"[^>]*>(.*?)</th>', html)
+    assert headers == [
+        "#",
+        "Annonce",
+        "Surface",
+        "Pièces",
+        "Prix",
+        "€/m²",
+        "Écart à la médiane",
+        "Baisses de prix",
+        "Première vue",
+    ]
+
+
+def test_small_texts_in_french():
+    with i18n.use("fr"):
+        assert [view.drops_text(n) for n in (0, 1, 3)] == ["aucune", "1 baisse", "3 baisses"]
+        assert view.first_seen_text(_timestamp("2026-11-20 23:30"), 2026) == "21 nov."
+        assert view.first_seen_text(_timestamp("2026-12-01 10:00"), 2026) == "1er déc."
+        assert view.first_seen_text(_timestamp("2025-12-02 10:00"), 2026) == "2 déc. 2025"
+        assert view.range_text(25, None) == f"à partir de 25{NBSP}m²"
+        assert view.range_text(None, 90) == f"jusqu'à 90{NBSP}m²"
+        no_live = rank_listings(SAMPLE, _sold(commune=LE_REVEST))
+        assert view.empty_text(no_live, None) == (
+            "Pas encore d'annonce en ligne pour les appartements au Revest-les-Eaux."
+        )
+        out = rank_listings(SAMPLE, _sold(), surface_min=200)
+        assert view.empty_text(out, view.range_text(200, None)) == (
+            f"Pas d'annonce avec surface à partir de 200{NBSP}m² pour les appartements à Toulon."
+        )
+        assert "sur 2025" in view.how_text(_ranked())
+        assert "ni rouge ni vert" in view.how_text(_ranked())
