@@ -12,7 +12,16 @@ from pathlib import Path
 
 import streamlit as st
 from data_access import load_status, show_data_status
-from i18n import LANGUAGES, SWITCH_LABELS, resolve_language, set_language, t
+from i18n import (
+    ENGLISH,
+    LANGUAGES,
+    SWITCH_LABELS,
+    is_french,
+    resolve_language,
+    set_language,
+    t,
+    use,
+)
 from ui import PAGE, inject_global_css
 
 st.set_page_config(page_title="Toulon Market", page_icon=":material/home:", layout="wide")
@@ -91,13 +100,19 @@ LOGO = Path(__file__).parent / "static" / "logo.svg"
 inject_global_css(PAGE_FILES)
 st.logo(str(LOGO), size="large")
 navigation = st.navigation(PAGES)
+# Pages still written in English only (until tasks 4.2.9b and 4.2.9c). In French they
+# run wholly in English, with a note, rather than as a half-translated mix.
+TRANSLATED = {"app_pages/sold_prices.py"}
+translated = PAGE_FILES[PAGES.index(navigation)] in TRANSLATED
+if is_french() and not translated:
+    st.sidebar.caption(t("frame.not_translated"))
 status = load_status()
 if status is None:
     # Before the page: a page that cannot reach the database stops early (st.stop),
     # and nothing drawn after that would show.
     show_data_status(None)
 # Every page runs in one keyed container, so the stylesheet can space its sections.
-with st.container(key=PAGE):
+with st.container(key=PAGE), use(language if translated else ENGLISH):
     navigation.run()
 if status is not None:
     # After the page, so the data sources sit below the page's filters, as designed.

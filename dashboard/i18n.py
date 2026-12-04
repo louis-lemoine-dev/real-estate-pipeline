@@ -197,6 +197,10 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Listings: ParuVendu, as of {date}.",
         "Annonces : ParuVendu, au {date}.",
     ),
+    "frame.not_translated": (
+        "This page is not translated yet.",
+        "Cette page n'est pas encore traduite : elle s'affiche en anglais.",
+    ),
     "frame.footer.no_listings": (
         "Listings: ParuVendu, none recorded yet.",
         "Annonces : ParuVendu, aucune enregistrée pour l'instant.",
@@ -272,11 +276,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     "sold.table.title.quarter": ("Sales per quarter", "Ventes par trimestre"),
     "sold.table.note.year": (
         "A year below 30 sales carries the low-sample tag.",
-        "Une année sous 30 ventes porte l'étiquette « Échantillon faible ».",
+        "Une année sous 30 ventes porte l'étiquette «\u00a0Échantillon faible\u00a0».",
     ),
     "sold.table.note.quarter": (
         "A quarter below 30 sales carries the low-sample tag.",
-        "Un trimestre sous 30 ventes porte l'étiquette « Échantillon faible ».",
+        "Un trimestre sous 30 ventes porte l'étiquette «\u00a0Échantillon faible\u00a0».",
     ),
     "sold.table.sales": ("Sales", "Ventes"),
     "sold.quarter": ("Q{quarter} {year}", "T{quarter} {year}"),

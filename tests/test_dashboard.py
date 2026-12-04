@@ -130,9 +130,8 @@ def test_app_warns_when_the_database_is_unreachable(monkeypatch: pytest.MonkeyPa
     assert [warning.value for warning in app.sidebar.warning] == [data_access.unreachable_message()]
 
 
-def test_app_shows_the_data_sources_when_the_database_answers(monkeypatch: pytest.MonkeyPatch):
-    # A page whose readers answer runs to the end, and the footer comes after it,
-    # at the foot of the sidebar. Check a price, with its three readers replaced.
+def _fake_check_price_readers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace the three readers of Check a price, so the page runs to the end."""
     monkeypatch.setenv("DATABASE_URL", UNREACHABLE_URL)
     monkeypatch.setattr(data_access, "read_status", lambda engine: STATUS)
     sold = ComparableStats(
@@ -155,6 +154,12 @@ def test_app_shows_the_data_sources_when_the_database_answers(monkeypatch: pytes
             by_segment=pd.DataFrame(), live_total=0, unmatched=0, as_of=None
         ),
     )
+
+
+def test_app_shows_the_data_sources_when_the_database_answers(monkeypatch: pytest.MonkeyPatch):
+    # A page whose readers answer runs to the end, and the footer comes after it,
+    # at the foot of the sidebar. Check a price, with its three readers replaced.
+    _fake_check_price_readers(monkeypatch)
     app = run_app()
     app.switch_page("app_pages/check_price.py").run()
     assert not app.exception
@@ -217,3 +222,36 @@ def test_footer_in_french():
     assert "Prix de vente : DVF, reventes uniquement, données jusqu&#x27;au 31 déc. 2025." in footer
     assert "Annonces : ParuVendu, au 20 nov. 2026." in footer
     assert "aucune enregistrée pour l&#x27;instant" in empty
+
+
+def test_a_page_not_yet_translated_shows_in_english_with_a_note_in_french(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # Until 4.2.9c, Check a price is English only: in French it runs wholly in English
+    # (no half-translated mix), the menu and the footer stay French, and a note says so.
+    _fake_check_price_readers(monkeypatch)
+    app = AppTest.from_file(APP, default_timeout=TIMEOUT_SECONDS)
+    app.query_params["lang"] = "fr"
+    app.run()
+    with i18n.use("fr"):  # the runner words page 1's French choices in the test's thread
+        app.switch_page("app_pages/check_price.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Check a price"
+    assert app.selectbox(key="check_segment").options == ["Apartment", "House"]
+    assert [caption.value for caption in app.sidebar.caption] == [
+        "Cette page n'est pas encore traduite : elle s'affiche en anglais."
+    ]
+    assert any("données jusqu&#x27;au 31 déc. 2025" in block for block in _html(app.sidebar))
+
+
+def test_no_note_on_a_translated_page_or_in_english(monkeypatch: pytest.MonkeyPatch):
+    _fake_check_price_readers(monkeypatch)
+    app = run_app()
+    app.switch_page("app_pages/check_price.py").run()
+    assert not app.sidebar.caption or all(
+        "traduite" not in caption.value for caption in app.sidebar.caption
+    )
+    french = AppTest.from_file(APP, default_timeout=TIMEOUT_SECONDS)
+    french.query_params["lang"] = "fr"
+    french.run()  # page 1, translated; it stops early here (no database), but runs in French
+    assert all("traduite" not in caption.value for caption in french.sidebar.caption)
