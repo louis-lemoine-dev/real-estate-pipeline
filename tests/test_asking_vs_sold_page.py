@@ -587,6 +587,9 @@ def test_page_in_french_translates_title_cards_and_note(fake_data):
     assert "Prix médian au m², vendu et affiché" in texts
     assert "Vendu (DVF)" in texts and "Affiché (annonces)" in texts
     assert f'<span class="tm-gap">+20,0{NBSP}%</span>' in texts
+    # Each row of the per-type panel is described for screen readers, in French.
+    assert f'aria-label="appartements à Toulon : médiane vendue 2{NNBSP}500, médiane' in texts
+    assert 'aria-label="maisons à Toulon : médiane vendue' in texts
     assert (
         "Aucun pour l'instant : le premier devrait arriver quand DVF couvrira novembre 2026."
         in texts

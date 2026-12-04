@@ -581,6 +581,9 @@ def test_sidebar_labels_and_choices_in_french(fake_data):
     assert app.selectbox(key="asking_commune").label == "Commune"
     assert app.button_group(key="asking_segment").label == "Type de bien (graphiques mensuels)"
     assert app.button_group(key="asking_rooms").label == "Pièces"
+    assert app.button_group(key="asking_rooms").proto.help.startswith(
+        "Aucune sélection : toutes les annonces. Les annonces sans nombre de pièces"
+    )
     assert app.button_group(key="asking_dpe").label == "Classe énergie (DPE)"
     area = app.selectbox(key="asking_area")
     assert (area.label, area.value) == ("Quartier de Toulon", "Pas encore disponible")
@@ -640,6 +643,21 @@ def test_french_grammar_of_the_page_2_sentences():
         )
         assert view.price_drop_text([one]) == "1 annonce a baissé son prix (1 baisse au total)."
         assert view.filter_summary((3,), ("C",)) == "Pièces T3 · DPE C"
+    # One listing that dropped twice: the drops are counted, not the listings.
+    twice = view.segment_figures(
+        _stats(
+            _listings({}),
+            pd.DataFrame({"listing_id": ["L1", "L1"], "delta_eur": [-5000, -1000]}),
+        ),
+        TOULON,
+        "apartment",
+    )
+    assert twice is not None
+    with i18n.use("fr"):
+        assert view.price_drop_text([twice]) == "1 annonce a baissé son prix (2 baisses au total)."
+        assert view.listings_word(1234) == f"1{NNBSP}234 annonces"
+    assert view.price_drop_text([twice]) == "1 listing has lowered its price (2 drops in all)."
+    assert view.listings_word(1234) == "1,234 listings"
     # And in English, the verb follows the number too.
     assert view.live_listings_word(1) == "1 live listing"
     assert view.price_drop_text([one]) == "1 listing has lowered its price (1 drop in all)."
