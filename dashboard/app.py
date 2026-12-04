@@ -100,9 +100,13 @@ LOGO = Path(__file__).parent / "static" / "logo.svg"
 inject_global_css(PAGE_FILES, LANGUAGES, language)
 st.logo(str(LOGO), size="large")
 navigation = st.navigation(PAGES)
-# Pages still written in English only (until tasks 4.2.9b and 4.2.9c). In French they
-# run wholly in English, with a note, rather than as a half-translated mix.
-TRANSLATED = {"app_pages/sold_prices.py"}
+# Pages written in both languages. The others are English only until task 4.2.9c: in
+# French they run wholly in English, with a note, rather than as a half-translated mix.
+TRANSLATED = {
+    "app_pages/sold_prices.py",
+    "app_pages/asking_prices.py",
+    "app_pages/asking_vs_sold.py",
+}
 translated = PAGE_FILES[PAGES.index(navigation)] in TRANSLATED
 if is_french() and not translated:
     st.sidebar.caption(t("frame.not_translated"))

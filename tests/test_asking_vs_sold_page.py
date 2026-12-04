@@ -17,6 +17,7 @@ from typing import Any
 
 import compare_view as view
 import data_access
+import i18n
 import pandas as pd
 import pytest
 import streamlit as st
@@ -358,7 +359,9 @@ def test_monthly_chart_layers_and_colours():
     assert (shaded["mark"]["type"], shaded["mark"]["color"]) == ("rect", BEIGE)
     assert shaded["encoding"]["x2"]["field"] == "end"
     assert title["encoding"]["text"] == {"value": "No sold data yet for 2026"}
-    assert detail["encoding"]["text"] == {"value": view.DVF_DELAY}
+    assert detail["encoding"]["text"] == {
+        "value": "DVF is published with a delay of several months"
+    }
     assert (sold_line["mark"]["type"], sold_line["mark"]["color"]) == ("line", NAVY)
     assert (sold_points["mark"]["shape"], sold_points["mark"]["color"]) == ("circle", NAVY)
     assert (asking_points["mark"]["type"], asking_points["mark"]["color"]) == ("square", TERRACOTTA)
@@ -460,7 +463,9 @@ def test_page_opens_on_toulon_apartments_with_the_four_cards(fake_data):
         "Asking median per m²": ("3,000 €", TERRACOTTA, "35 listings · 20 Nov 2026"),
         "Time between the two": ("≈ 11 months", None, "Sold data ends Dec 2025"),
     }
-    assert [w.value for w in app.main.warning] == [f"**{view.BANNER_TITLE}** {view.BANNER_TEXT}"]
+    assert [w.value for w in app.main.warning] == [
+        f"**{view.banner_title()}** {view.banner_text()}"
+    ]
     assert "Typical asking price next to the typical sold price" in _texts(app)
     assert not _badges(app)
     texts = _texts(app)
@@ -528,3 +533,178 @@ def test_page_says_so_and_stops_when_the_database_is_down(fake_data, monkeypatch
     assert not app.exception
     assert data_access.unreachable_message() in [w.value for w in app.main.warning]
     assert not app.title
+
+
+# --- In French (task 4.2.9b) ---------------------------------------------------------
+
+NNBSP = "\u202f"  # narrow no-break space: French thousands separator
+NBSP = "\u00a0"
+ENGLISH_GIVEAWAYS = re.compile(
+    r"\b([Aa]sking|[Ss]old|[Mm]edian|sales?|listings?|apartments|houses|Low sample|"
+    r"months?|No data|Month by month|Time between|negotiation|yet)\b"
+)
+
+
+def run_page_in_french() -> AppTest:
+    app = AppTest.from_file(APP, default_timeout=30)
+    app.query_params["lang"] = "fr"
+    app.run()
+    with i18n.use("fr"):  # the runner words the choices in the test's thread
+        app.switch_page(PAGE).run()
+    return app
+
+
+def _visible_text(app: AppTest) -> str:
+    """What a visitor reads in the main area: tags stripped, stylesheets left out."""
+    blocks = [item.value for item in app.main.title] + [i.value for i in app.main.subheader]
+    blocks += _captions(app) + [w.value for w in app.main.warning]
+    blocks += [b for b in _html(app.main) if not b.lstrip().startswith("<style")]
+    blocks += [item.value for item in app.main.markdown]
+    return re.sub(r"<[^>]+>", " ", " ".join(blocks))
+
+
+def test_page_in_french_translates_title_cards_and_note(fake_data):
+    app = run_page_in_french()
+
+    assert not app.exception
+    assert app.title[0].value == "Affiché vs Vendu · Toulon"
+    assert _cards(app) == {
+        "Écart affiché / vendu": (f"+20,0{NBSP}%", None, "appartements à Toulon"),
+        "Prix de vente médian au m²": (f"2{NNBSP}500{NBSP}€", NAVY, f"2{NNBSP}582 ventes · 2025"),
+        "Prix affiché médian au m²": (
+            f"3{NNBSP}000{NBSP}€",
+            TERRACOTTA,
+            "35 annonces · 20 nov. 2026",
+        ),
+        "Décalage entre les deux": ("≈ 11 mois", None, "Ventes jusqu&#x27;à déc. 2025"),
+    }
+    assert [w.value for w in app.main.warning] == [
+        "**«\u00a0En ligne\u00a0» ne veut pas dire «\u00a0encore à vendre\u00a0».** Les prix "
+        "affichés viennent des annonces encore visibles ; certaines ont peut-être déjà disparu."
+    ]
+    texts = _texts(app)
+    assert "Le prix affiché typique à côté du prix de vente typique" in texts
+    assert "Prix médian au m², vendu et affiché" in texts
+    assert "Vendu (DVF)" in texts and "Affiché (annonces)" in texts
+    assert f'<span class="tm-gap">+20,0{NBSP}%</span>' in texts
+    # Each row of the per-type panel is described for screen readers, in French.
+    assert f'aria-label="appartements à Toulon : médiane vendue 2{NNBSP}500, médiane' in texts
+    assert 'aria-label="maisons à Toulon : médiane vendue' in texts
+    assert (
+        "Aucun pour l'instant : le premier devrait arriver quand DVF couvrira novembre 2026."
+        in texts
+    )
+    assert "**pas une marge de négociation**" in texts
+    assert "les ventes s'arrêtent au 31 déc. 2025, les annonces datent du 20 nov. 2026" in texts
+    assert [item.value for item in app.main.subheader] == ["Mois par mois · appartements"]
+    assert ENGLISH_GIVEAWAYS.findall(_visible_text(app)) == []
+
+
+def test_sidebar_labels_and_choices_in_french(fake_data):
+    app = run_page_in_french()
+
+    assert app.selectbox(key="cmp_commune").label == "Commune"
+    assert app.selectbox(key="cmp_segment").label == "Type de bien"
+    assert app.selectbox(key="cmp_segment").options == ["Appartement", "Maison"]
+    window = app.selectbox(key="cmp_window")
+    assert window.label == "Période des prix de vente"
+    assert window.options == [
+        "Les 6 derniers mois (juil. – déc. 2025)",
+        "Les 12 derniers mois (2025)",
+        "Les 24 derniers mois (2024 – 2025)",
+    ]
+
+
+def test_low_sample_and_a_commune_without_listings_in_french(fake_data):
+    app = run_page_in_french()
+    with i18n.use("fr"):
+        app.selectbox(key="cmp_commune").set_value(LE_REVEST)
+        app.selectbox(key="cmp_segment").set_value("house")
+        app.run()
+
+    assert not app.exception
+    assert _cards(app)["Écart affiché / vendu"][2] == "maisons au Revest-les-Eaux"
+    badges = [item.value for item in app.main.markdown if "Échantillon faible (" in item.value]
+    assert len(badges) == 1 and "Échantillon faible (12 ventes, 1 annonce)" in badges[0]
+    # The stored values stay codes, so the readers get the same arguments in French.
+    assert fake_data["comparables"][-1] == (LE_REVEST, "house", 12, LATEST)
+
+    with i18n.use("fr"):
+        app.selectbox(key="cmp_commune").set_value(CARQUEIRANNE)
+        app.selectbox(key="cmp_segment").set_value("apartment")
+        app.run()
+    assert _cards(app)["Prix affiché médian au m²"][:3:2] == ("—", "Pas encore d&#x27;annonce")
+    assert '<span class="tm-gap tm-muted-gap">Pas de données</span>' in _texts(app)
+    assert (
+        "Pas encore de prix affichés pour les appartements à Carqueiranne, donc pas d'écart "
+        "à montrer." in _captions(app)
+    )
+
+
+def test_french_words_of_the_page_3_helpers():
+    with i18n.use("fr"):
+        assert view.months_label(1) == "≈ 1 mois"
+        assert view.sales_word(2582) == f"2{NNBSP}582 ventes"
+        assert view.sales_word(1) == "1 vente"
+        assert (
+            view.delay_text(_timestamp("2026-01-01", tz=None)) == "Pas encore de ventes pour 2026"
+        )
+        assert view.delay_text(_timestamp("2026-03-01", tz=None)) == (
+            "Pas encore de ventes depuis mars 2026"
+        )
+        assert view.window_label(12, LATEST) == "Les 12 derniers mois (2025)"
+
+
+def test_monthly_caption_counts_months_in_each_language():
+    months = pd.DataFrame(
+        {
+            "gap_pct": [5.0, None],
+            "asking_median": [3000.0, None],
+            "month_start": [pd.Timestamp("2025-11-01"), pd.Timestamp("2025-12-01")],
+        }
+    )
+    assert view.monthly_caption(months).endswith("1 month does so far.")
+    assert view.monthly_caption(months.assign(gap_pct=[5.0, 6.0])).endswith("2 months do so far.")
+    with i18n.use("fr"):
+        assert view.monthly_caption(months).endswith(" : 1 mois pour l'instant.")
+
+
+def test_dot_rows_and_chart_in_french():
+    pair = _pair()  # sold 2,500, asking 3,000
+    scale = view.shared_scale([pair])
+    assert scale is not None
+    with i18n.use("fr"):
+        svg = view.dot_svg(pair, scale, "appartements à Toulon")
+        empty = view.dot_svg(replace(pair, asking_median=None), scale, "maisons à Toulon")
+        spec = view.monthly_chart(
+            monthly_asking_vs_sold(_sold_months((date(2025, 11, 5), 2500.0)), _asking_months())
+        ).to_dict()
+    assert (
+        f"appartements à Toulon : médiane vendue 2{NNBSP}500, médiane affichée 3{NNBSP}000 "
+        "euros le mètre carré" in svg
+    )
+    assert "pas de médiane affichée" in empty
+    assert spec["config"]["locale"]["number"]["decimal"] == ","
+    titles = {
+        tip["title"]
+        for layer in spec["layer"]
+        for tip in layer.get("encoding", {}).get("tooltip", [])
+    }
+    assert titles == {
+        "Mois",
+        "Médiane vendue €/m²",
+        "Ventes",
+        "Médiane affichée €/m²",
+        "Annonces avec surface",
+    }
+
+
+def test_row_counts_break_only_between_counts():
+    # French counts are longer; "2 582 ventes · 102 annonces" must not split "102" from
+    # "annonces" in the narrow first column.
+    with i18n.use("fr"):
+        html = view.type_panel_html([_pair(sold_count=2582)], "Toulon")
+    assert (
+        f'<span style="white-space:nowrap">2{NNBSP}582 ventes</span> · '
+        '<span style="white-space:nowrap">35 annonces</span>' in html
+    )

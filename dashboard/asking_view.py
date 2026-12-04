@@ -14,7 +14,8 @@ from typing import cast
 
 import altair as alt
 import pandas as pd
-from formatting import euros
+from formatting import chart_locale, euros, month_year, number
+from i18n import count_noun, located, t, t_count
 from theme import AMBER, MUTED, TERRACOTTA
 from ui import AXIS_STYLE, BEIGE, GRID, WHITE
 
@@ -23,12 +24,14 @@ from real_estate_pipeline.analysis.listings import DPE_LETTERS, ROOM_BUCKETS, Li
 ROOM_LABELS = {bucket: f"T{bucket}" for bucket in ROOM_BUCKETS} | {ROOM_BUCKETS[-1]: "T5+"}
 DPE_OPTIONS = list(DPE_LETTERS)
 
-# The always-visible banner of every page that uses listings (pages 2 and 3).
-LIVE_BANNER_TITLE = "Live does not mean still for sale"
-LIVE_BANNER_TEXT = (
-    "Only about 140 Toulon results can be reached and the list shifts between runs, "
-    'so a listing can drop out of view without being sold. "Live" means "not marked gone".'
-)
+
+def banner_title() -> str:
+    """The always-visible banner's title (pages 2 and 3 use listings)."""
+    return t("asking.banner.title")
+
+
+def banner_text() -> str:
+    return t("asking.banner.text")
 
 
 @dataclass(frozen=True)
@@ -46,9 +49,18 @@ class SegmentFigures:
 
 
 def listings_word(count: int, adjective: str = "") -> str:
-    """3 -> "3 listings", 1 -> "1 listing"; an optional word goes before the noun."""
-    noun = "listing" if count == 1 else "listings"
-    return f"{count} {adjective} {noun}" if adjective else f"{count} {noun}"
+    """3 -> "3 listings" / "3 annonces", 1 -> "1 listing".
+
+    `adjective` ("similar") is English only, for page 4 until it is translated (4.2.9c).
+    """
+    if adjective:
+        return f"{count} {adjective} {'listing' if count == 1 else 'listings'}"
+    return count_noun(count, "listing", number(count))
+
+
+def live_listings_word(count: int) -> str:
+    """ "3 live listings" / "3 annonces en ligne" (French puts the adjective after)."""
+    return t_count("common.live_listings", count, count=number(count))
 
 
 def _number(value: object) -> float | None:
@@ -80,7 +92,8 @@ def filter_summary(rooms: tuple[int, ...], dpe: tuple[str, ...]) -> str | None:
     """ "Rooms T2, T3 · DPE C" for the subtitle; None when no filter is set."""
     parts = []
     if rooms:
-        parts.append("Rooms " + ", ".join(ROOM_LABELS[bucket] for bucket in sorted(rooms)))
+        labels = ", ".join(ROOM_LABELS[bucket] for bucket in sorted(rooms))
+        parts.append(t("asking.filter.rooms", rooms=labels))
     if dpe:
         parts.append("DPE " + ", ".join(sorted(dpe)))
     return " · ".join(parts) if parts else None
@@ -91,21 +104,20 @@ def not_counted_lines(stats: ListingStats, figures: list[SegmentFigures]) -> lis
     lines = []
     if stats.unmatched:
         lines.append(
-            f"{listings_word(stats.unmatched, 'live')} of other types (buildings, parking) "
-            "or outside the twelve communes: counted, not priced."
+            t("asking.not_counted.unmatched", listings=live_listings_word(stats.unmatched))
         )
     without_surface = sum(card.live_count - card.with_surface_count for card in figures)
     if without_surface:
-        verb = "has" if without_surface == 1 else "have"
         lines.append(
-            f"{listings_word(without_surface)} shown above {verb} no surface, so no price per m²."
+            t_count(
+                "asking.not_counted.no_surface",
+                without_surface,
+                listings=listings_word(without_surface),
+            )
         )
     if stats.filtered_out:
-        lines.append(
-            f"{listings_word(stats.filtered_out)} left out by the rooms or DPE filters "
-            "(another value, or none stated)."
-        )
-    lines.append("Listings marked gone (not seen in two runs): left out, never shown as sold.")
+        lines.append(t("asking.not_counted.filtered", listings=listings_word(stats.filtered_out)))
+    lines.append(t("asking.not_counted.gone"))
     return lines
 
 
@@ -113,11 +125,14 @@ def price_drop_text(figures: list[SegmentFigures]) -> str:
     """One sentence on price drops for the cards shown."""
     events = sum(card.price_drop_events for card in figures)
     if not events:
-        return "No price drop recorded yet: none of these listings has lowered its price so far."
+        return t("asking.drops.none")
     listings = sum(card.listings_with_price_drop for card in figures)
-    verb = "has lowered its" if listings == 1 else "have lowered their"
-    drops = "1 drop" if events == 1 else f"{events} drops"
-    return f"{listings_word(listings)} {verb} price ({drops} in all)."
+    return t_count(
+        "asking.drops",
+        listings,
+        listings=listings_word(listings),
+        drops=count_noun(events, "drop", number(events)),
+    )
 
 
 def has_median(months: pd.DataFrame) -> bool:
@@ -126,7 +141,8 @@ def has_median(months: pd.DataFrame) -> bool:
 
 
 def month_label(start: pd.Timestamp) -> str:
-    return f"{start:%b %Y}"
+    """ "Nov 2026" / "nov. 2026"."""
+    return month_year(start)
 
 
 # --- The type card, drawn as in the design --------------------------------------
@@ -180,9 +196,12 @@ def range_svg(figures: SegmentFigures, scale: CardScale, plural: str) -> str:
     anchors = ("middle", "middle")
     if scale.x(q75) - scale.x(q25) < _LABELS_APART:
         anchors = ("end", "start")
-    label = (
-        f"Typical asking range for {plural}: {q25:,.0f} to {q75:,.0f} euros per square "
-        f"metre, median {median:,.0f}"
+    label = t(
+        "asking.card.range_label",
+        plural=plural,
+        q25=number(q25),
+        q75=number(q75),
+        median=number(median),
     )
     return (
         f'<svg viewBox="0 0 {_BAR_WIDTH} 46" role="img" aria-label="{escape(label)}" '
@@ -193,8 +212,8 @@ def range_svg(figures: SegmentFigures, scale: CardScale, plural: str) -> str:
         f'fill="{TERRACOTTA}" fill-opacity="0.18"/>'
         f'<rect x="{mid - 7:.1f}" y="11" width="14" height="14" rx="2" fill="{TERRACOTTA}"/>'
         f'<g font-family="Inter, sans-serif" font-size="12" fill="{MUTED}">'
-        f'<text x="{scale.x(q25):.1f}" y="43" text-anchor="{anchors[0]}">{q25:,.0f}</text>'
-        f'<text x="{scale.x(q75):.1f}" y="43" text-anchor="{anchors[1]}">{q75:,.0f}</text>'
+        f'<text x="{scale.x(q25):.1f}" y="43" text-anchor="{anchors[0]}">{number(q25)}</text>'
+        f'<text x="{scale.x(q75):.1f}" y="43" text-anchor="{anchors[1]}">{number(q75)}</text>'
         "</g></svg>"
     )
 
@@ -202,8 +221,9 @@ def range_svg(figures: SegmentFigures, scale: CardScale, plural: str) -> str:
 def sample_stat(figures: SegmentFigures) -> tuple[str, str, str | None]:
     """The third small figure: ("OK", "sample size") or, in amber, ("Low", "under 30 …")."""
     if figures.low_sample:
-        return "Low", f"sample size, {listings_word(figures.with_surface_count)}", AMBER
-    return "OK", "sample size", None
+        listings = listings_word(figures.with_surface_count)
+        return t("asking.sample.low"), t("asking.sample.low_label", listings=listings), AMBER
+    return t("asking.sample.ok"), t("asking.sample.label"), None
 
 
 def _stat(value: str, label: str, color: str | None = None) -> str:
@@ -230,41 +250,42 @@ def type_card_html(
     range bar, then three small figures under a divider."""
     title = plural.capitalize()
     if figures is None:
+        none = t("asking.card.none", plural=plural, located=located(commune_name))
         return (
             '<div style="display:flex;flex-direction:column;gap:12px">'
-            f"{_card_header(title, '0 live')}"
-            f'<div style="font-size:14px;color:{MUTED}">'
-            f"No live {escape(plural)} listed in {escape(commune_name)} yet.</div></div>"
+            f"{_card_header(title, t('asking.card.live', count=0))}"
+            f'<div style="font-size:14px;color:{MUTED}">{escape(none)}</div></div>'
         )
     value = (
         f'<div style="display:flex;align-items:baseline;gap:8px">'
         f'<span style="font-size:36px;font-weight:700;color:{TERRACOTTA};'
         f'letter-spacing:-.02em;line-height:1.1">{euros(figures.median)}</span>'
-        f'<span style="color:{MUTED}">median per m²</span></div>'
+        f'<span style="color:{MUTED}">{escape(t("asking.card.median"))}</span></div>'
     )
     bar = (
         range_svg(figures, scale, plural)
         if figures.median is not None and scale is not None
-        else f'<div style="font-size:14px;color:{MUTED}">No listing has a surface, so no '
-        "price per m².</div>"
+        else f'<div style="font-size:14px;color:{MUTED}">'
+        f"{escape(t('asking.card.no_surface'))}</div>"
     )
     stats = (
         '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;'
         f'border-top:1px solid {GRID};padding-top:12px">'
-        f"{_stat(str(figures.with_surface_count), 'with a surface')}"
-        f"{_stat(str(figures.listings_with_price_drop), 'with a price drop')}"
+        f"{_stat(number(figures.with_surface_count), t('asking.card.with_surface'))}"
+        f"{_stat(number(figures.listings_with_price_drop), t('asking.card.with_drop'))}"
         f"{_stat(*sample_stat(figures))}</div>"
     )
     return (
         '<div style="display:flex;flex-direction:column;gap:12px">'
-        f"{_card_header(title, f'{figures.live_count} live')}{value}{bar}{stats}</div>"
+        f"{_card_header(title, t('asking.card.live', count=number(figures.live_count)))}"
+        f"{value}{bar}{stats}</div>"
     )
 
 
 def _months_frame(months: pd.DataFrame) -> pd.DataFrame:
     data = months.copy()
     data["label"] = [month_label(start) for start in data["month_start"]]
-    data["note"] = ["Low sample" if low else "" for low in data["low_sample"]]
+    data["note"] = [t("common.low_sample") if low else "" for low in data["low_sample"]]
     return data
 
 
@@ -280,7 +301,8 @@ def collecting_badge(months: pd.DataFrame) -> str | None:
     """ "Collecting since Nov 2026" (the first month seen), or None with no data."""
     if months.empty:
         return None
-    return f"Collecting since {month_label(cast(pd.Timestamp, months['month_start'].min()))}"
+    first = cast(pd.Timestamp, months["month_start"].min())
+    return t("asking.collecting", month=month_label(first))
 
 
 def chart_header_html(title: str, badge: str | None) -> str:
@@ -326,7 +348,7 @@ def _y_axis(format_: str) -> alt.Axis:
 
 
 def _white(chart: alt.LayerChart | alt.FacetChart) -> alt.LayerChart | alt.FacetChart:
-    return chart.configure(background=WHITE).configure_view(stroke=None)
+    return chart.configure(background=WHITE, locale=chart_locale()).configure_view(stroke=None)
 
 
 def listings_count_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
@@ -335,9 +357,9 @@ def listings_count_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChar
     x = _month_x(months)
     y = alt.Y("listing_count:Q", title=None, scale=alt.Scale(zero=True), axis=_y_axis(",.0f"))
     tooltip = [
-        alt.Tooltip("label:N", title="Month"),
-        alt.Tooltip("listing_count:Q", title="Listings seen"),
-        alt.Tooltip("with_surface_count:Q", title="With a surface"),
+        alt.Tooltip("label:N", title=t("common.month")),
+        alt.Tooltip("listing_count:Q", title=t("asking.tip.seen"), format=",.0f"),
+        alt.Tooltip("with_surface_count:Q", title=t("common.with_surface"), format=",.0f"),
     ]
     base = alt.Chart(data).encode(x=x, y=y)
     line = base.mark_line(color=TERRACOTTA, strokeWidth=2.5)
@@ -361,12 +383,12 @@ def median_month_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
     x = _month_x(months)
     y_scale = alt.Scale(zero=False)
     tooltip = [
-        alt.Tooltip("label:N", title="Month"),
-        alt.Tooltip("median_price_per_m2:Q", title="Median €/m²", format=",.0f"),
-        alt.Tooltip("q25_price_per_m2:Q", title="25th pct", format=",.0f"),
-        alt.Tooltip("q75_price_per_m2:Q", title="75th pct", format=",.0f"),
-        alt.Tooltip("with_surface_count:Q", title="Listings with a surface"),
-        alt.Tooltip("note:N", title="Note"),
+        alt.Tooltip("label:N", title=t("common.month")),
+        alt.Tooltip("median_price_per_m2:Q", title=t("common.median_per_m2"), format=",.0f"),
+        alt.Tooltip("q25_price_per_m2:Q", title=t("common.q25"), format=",.0f"),
+        alt.Tooltip("q75_price_per_m2:Q", title=t("common.q75"), format=",.0f"),
+        alt.Tooltip("with_surface_count:Q", title=t("common.listings_with_surface"), format=",.0f"),
+        alt.Tooltip("note:N", title=t("common.note")),
     ]
     base = alt.Chart(data).encode(x=x)
     median_y = alt.Y("median_price_per_m2:Q", title=None, scale=y_scale, axis=_y_axis(",.0f"))
@@ -400,26 +422,22 @@ def median_month_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
 def count_caption(months: pd.DataFrame, plural: str, commune_name: str) -> str:
     """ "One point so far: 109 live apartments in Toulon. The line grows …"."""
     latest = months.loc[months["month_start"].idxmax()]
-    count = f"{int(latest['listing_count'])} live {plural} in {commune_name}"
-    if len(months) == 1:
-        return (
-            f"One point so far: {count}. The line grows as the scraper runs over the coming months."
-        )
-    return (
-        f"{count} in {month_label(latest['month_start'])}. A listing counts in every month "
-        "it was seen."
+    what = t(
+        "asking.count.what",
+        count=number(int(latest["listing_count"])),
+        plural=plural,
+        located=located(commune_name),
     )
+    if len(months) == 1:
+        return t("asking.count.first", what=what)
+    return t("asking.count.more", what=what, month=month_label(latest["month_start"]))
 
 
 def median_caption(months: pd.DataFrame, plural: str) -> str:
     """ "Apartments. Shows whether asking prices rise or fall …", plus what the marks mean."""
     hollow = (
-        " Hollow squares: fewer than 30 listings with a surface."
+        t("asking.median.hollow")
         if bool(months.loc[months["median_price_per_m2"].notna(), "low_sample"].any())
         else ""
     )
-    return (
-        f"{plural.capitalize()}. Shows whether asking prices rise or fall once a few months "
-        f"are in. The pale pill holds the middle half of the listings (25th to 75th "
-        f"percentile).{hollow}"
-    )
+    return t("asking.median.caption", plural=plural.capitalize(), hollow=hollow)

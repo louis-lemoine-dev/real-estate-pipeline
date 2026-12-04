@@ -11,21 +11,21 @@ import sold_view
 import streamlit as st
 import ui
 from formatting import short_date
-from i18n import SEGMENTS, segment_label, segment_plural
+from i18n import SEGMENTS, located, segment_label, segment_plural, t
 
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 
 # --- Filters (sidebar) -----------------------------------------------------------
 with st.sidebar:
     commune = st.selectbox(
-        "Commune",
+        t("common.commune"),
         sold_view.commune_options(),
         format_func=COMMUNE_NAMES.__getitem__,
         key="asking_commune",
     )
     segment = (
         st.segmented_control(
-            "Property type (monthly charts)",
+            t("asking.type"),
             list(SEGMENTS),
             format_func=segment_label,
             default="apartment",
@@ -35,29 +35,26 @@ with st.sidebar:
         or "apartment"
     )
     chosen_rooms = st.pills(
-        "Rooms",
+        t("asking.rooms"),
         list(view.ROOM_LABELS),
         selection_mode="multi",
         format_func=view.ROOM_LABELS.__getitem__,
         key="asking_rooms",
-        help="None selected: every listing. Listings with no room count are left out "
-        "when a choice is made.",
+        help=t("asking.rooms.help"),
     )
     chosen_dpe = st.pills(
-        "Energy rating (DPE)",
+        t("asking.dpe"),
         view.DPE_OPTIONS,
         selection_mode="multi",
         key="asking_dpe",
-        help="None selected: every listing. Listings with no rating are left out "
-        "when a choice is made.",
+        help=t("asking.dpe.help"),
     )
     st.selectbox(
-        "Area within Toulon",
-        ["Not available yet"],
+        t("asking.area"),
+        [t("asking.area.none")],
         disabled=True,
         key="asking_area",
-        help="The listings name only the commune. Whether they carry the area is "
-        "still to be researched.",
+        help=t("asking.area.help"),
     )
 
 rooms = tuple(sorted(chosen_rooms or []))
@@ -67,14 +64,13 @@ commune_name = COMMUNE_NAMES[commune]
 stats = data_access.read_or_stop(data_access.asking_stats, rooms, dpe)
 
 # --- Title, subtitle and the always-visible warning --------------------------------
-st.title(f"Asking prices · {commune_name}")
-as_of = "" if stats.as_of is None else f", as of {short_date(stats.as_of)}"
+st.title(t("asking.title", commune=commune_name))
+as_of = "" if stats.as_of is None else t("asking.as_of", date=short_date(stats.as_of))
 filters = view.filter_summary(rooms, dpe)
 st.caption(
-    f"What sellers ask on ParuVendu per m², live listings{as_of}. Asking prices, "
-    "not sale prices." + (f" Filtered: {filters}." if filters else "")
+    t("asking.subtitle", as_of=as_of) + (t("asking.filtered", filters=filters) if filters else "")
 )
-st.warning(view.LIVE_BANNER_TEXT, icon=":material/warning:", title=view.LIVE_BANNER_TITLE)
+st.warning(view.banner_text(), icon=":material/warning:", title=view.banner_title())
 
 # --- One card per property type ----------------------------------------------------
 segments = [(name, segment_plural(name)) for name in SEGMENTS]
@@ -90,26 +86,25 @@ for column, (name, plural) in zip(cards, segments, strict=True):
 plural = segment_plural(segment)
 history = data_access.read_or_stop(data_access.asking_history, commune, segment, rooms, dpe)
 badge = view.collecting_badge(history)
-nothing_yet = '<div class="tm-muted">No listing seen yet for this commune and type.</div>'
+nothing_yet = f'<div class="tm-muted">{t("asking.months.empty")}</div>'
+where = located(commune_name)
 left, right = st.columns(2)
 with left.container(key="panel-count-months", height="stretch"):
-    ui.html(view.chart_header_html("Live listings, month by month", badge))
+    ui.html(view.chart_header_html(t("asking.count.title"), badge))
     if history.empty:
         ui.html(nothing_yet)
     else:
         st.altair_chart(
             view.listings_count_chart(history),
-            alt=f"Number of {plural} listings seen in {commune_name} each month, over the "
-            "last twelve months.",
+            alt=t("asking.count.alt", plural=plural, located=where),
         )
         ui.html(f'<div class="tm-muted">{view.count_caption(history, plural, commune_name)}</div>')
 with right.container(key="panel-median-months", height="stretch"):
-    ui.html(view.chart_header_html("Median asking price, month by month", badge))
+    ui.html(view.chart_header_html(t("asking.median.title"), badge))
     if view.has_median(history):
         st.altair_chart(
             view.median_month_chart(history),
-            alt=f"Median asking price per m² of {plural} in {commune_name} each month, "
-            "with the middle half of the listings.",
+            alt=t("asking.median.alt", plural=plural, located=where),
         )
         ui.html(f'<div class="tm-muted">{view.median_caption(history, plural)}</div>')
     else:
@@ -118,9 +113,9 @@ with right.container(key="panel-median-months", height="stretch"):
 # --- Price drops and what is not counted -------------------------------------------
 left, right = st.columns(2)
 with left.container(key="panel-drops", height="stretch"):
-    st.subheader("Price drops")
+    st.subheader(t("asking.drops.title"))
     st.markdown(view.price_drop_text(shown))
-    st.caption("A drop is a lower price seen on a later run. Rises are not counted.")
+    st.caption(t("asking.drops.note"))
 with right.container(key="panel-not-counted", height="stretch"):
-    st.subheader("What is not counted")
+    st.subheader(t("asking.not_counted.title"))
     st.markdown("\n".join(f"- {line}" for line in view.not_counted_lines(stats, shown)))
