@@ -4,8 +4,9 @@ _Last updated: 4 December 2026. Items resolved since the 3 November version are 
 
 ## Open
 
-### New since 4 December 2026 (4.2.9a, French/English)
-- **Pages 2 to 5 are still English only.** In French they run wholly in English with a sidebar note. 4.2.9b (pages 2 and 3) and 4.2.9c (pages 4 and 5, then a sweep for any English left on a French page, including chart texts) translate them and remove them from `TRANSLATED` in `app.py`; the note goes once every page is translated.
+### New since 4 December 2026 (4.2.9a and 4.2.9b, French/English)
+- **Pages 4 and 5 are still English only** (pages 2 and 3 were translated in 4.2.9b, PR #61). In French they run wholly in English with a sidebar note. 4.2.9c translates them (and drops the English-only `adjective` of `asking_view.listings_word`, used by page 4), removes them from `TRANSLATED` in `app.py`, removes the note, then sweeps every French page for English left, including chart texts.
+- **"m²" can start a line on its own** ("prix au / m²", seen on page 2's "What is not counted" panel; English "per / m²" can do the same, and page 1 too). Fix in 4.2.9c's sweep with a no-break space before "m²" in both languages.
 - **The language dropdown is placed by CSS** (absolute position in the logo row, flags found through the list's `aria-label` and option order). A Streamlit upgrade can move or break it without any test failing; check it with the Playwright screenshots, as for the menu icons.
 - **Typing in the closed dropdown filters the list invisibly** (the box's own text is painted transparent so the flag and code show instead). Harmless with two languages; revisit if the list grows.
 
