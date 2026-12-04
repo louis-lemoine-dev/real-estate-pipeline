@@ -421,7 +421,7 @@ def test_page_in_french_translates_title_cards_and_numbers(fake_data):
     assert app.title[0].value == "Prix de vente · appartements à Toulon"
     assert _cards(app) == {
         "Prix médian au m²": (f"2{NNBSP}692{NBSP}€", "1er janv. – 31 déc. 2025"),
-        "Fourchette courante (25e–75e centile)": (
+        "Fourchette courante (25e–75e)": (
             f"2{NNBSP}123 – 3{NNBSP}415{NBSP}€",
             "La moitié des ventes s&#x27;y trouve",
         ),

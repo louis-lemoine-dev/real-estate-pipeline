@@ -230,7 +230,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     ),
     "sold.data_ends": (" (the data ends there)", " (les données s'arrêtent là)"),
     "sold.card.median": ("Median price per m²", "Prix médian au m²"),
-    "sold.card.range": ("Typical range (25th–75th pct)", "Fourchette courante (25e–75e centile)"),
+    "sold.card.range": ("Typical range (25th–75th pct)", "Fourchette courante (25e–75e)"),
     "sold.card.range.sub": ("Half of the sales fall here", "La moitié des ventes s'y trouve"),
     "sold.card.sales": ("Sales behind these figures", "Ventes derrière ces chiffres"),
     "sold.sample.none": ("No sale in this window", "Aucune vente sur cette période"),

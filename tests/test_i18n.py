@@ -52,7 +52,7 @@ def test_core_terms_agreed_with_louis():
         "frame.nav.check": "Évaluer un prix",
         "frame.nav.opportunities": "Opportunités",
         "sold.card.median": "Prix médian au m²",
-        "sold.card.range": "Fourchette courante (25e–75e centile)",
+        "sold.card.range": "Fourchette courante (25e–75e)",
         "common.low_sample": "Échantillon faible",
     }
     with i18n.use("fr"):
