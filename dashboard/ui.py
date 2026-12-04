@@ -349,10 +349,107 @@ def nav_icon_css(page_files: list[str]) -> str:
     return "<style>\n" + "\n".join(rules) + "\n</style>"
 
 
-def inject_global_css(page_files: list[str]) -> None:
-    """Add the shared stylesheet and the menu icons for the pages, in menu order
-    (st.html with only a <style> takes no space)."""
-    st.html(GLOBAL_CSS + nav_icon_css(page_files))
+# --- Language dropdown -------------------------------------------------------------
+# A compact dropdown at the right end of the logo row: the flag and the code ("FR")
+# when closed, the flag and each language's own name in the open list.
+# The flags are drawn, not emoji: Windows shows flag emoji as two letters ("FR").
+# A flag stands for a country, not a language, so a name or code always goes with it.
+FLAGS = {
+    "fr": (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 2">'
+        '<path fill="#ED2939" d="M0 0h3v2H0z"/><path fill="#fff" d="M0 0h2v2H0z"/>'
+        '<path fill="#002395" d="M0 0h1v2H0z"/></svg>'
+    ),
+    # The Union Jack, cut to the same 3:2 box as the other flags.
+    "en": (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30" '
+        'preserveAspectRatio="xMidYMid slice">'
+        '<clipPath id="s"><path d="M0 0v30h60V0z"/></clipPath>'
+        '<clipPath id="t"><path d="M30 15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath>'
+        '<g clip-path="url(#s)"><path d="M0 0v30h60V0z" fill="#012169"/>'
+        '<path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/>'
+        '<path d="M0 0l60 30m0-30L0 30" clip-path="url(#t)" stroke="#C8102E" '
+        'stroke-width="4"/>'
+        '<path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/>'
+        '<path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></g></svg>'
+    ),
+}
+# The container of the dropdown (app.py), and the dropdown's hidden label: Streamlit
+# names its open list after the label, which is how the list's flags find it.
+LANGUAGE_PICKER = "language-picker"
+LANGUAGE_PICKER_LABEL = "Language / Langue"
+
+
+def flag_data_uri(code: str) -> str:
+    return "data:image/svg+xml," + quote(FLAGS[code])
+
+
+_FLAG_BOX = """  content: "";
+  width: 20px;
+  height: 14px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(31,27,22,.15);
+  pointer-events: none;"""
+
+
+def language_picker_css(languages: tuple[str, ...], current: str) -> str:
+    """Put the dropdown in the logo row, show the current flag and code over its box,
+    and a flag before each language in the open list (in list order, as the menu
+    icons). The box keeps the language's name as its real text, for screen readers."""
+    picker = f".st-key-{LANGUAGE_PICKER}"
+    listbox = f'[role="listbox"][aria-label="{LANGUAGE_PICKER_LABEL}"]'
+    options = "\n".join(
+        f"""{listbox} [role="option"][data-key="{position}"] > div::before {{
+  background: url("{flag_data_uri(code)}") center / cover;
+}}"""
+        for position, code in enumerate(languages)
+    )
+    return f"""<style>
+[data-testid="stSidebarContent"] {{ position: relative; }}
+{picker} {{
+  position: absolute !important;
+  top: 14px;  /* centred on the logo (14px down, 32px high) */
+  right: 48px;
+  width: 84px !important;
+  z-index: 3;
+}}
+{picker} [role="group"] {{ position: relative; min-height: 32px; height: 32px; }}
+{picker} input[role="combobox"] {{
+  color: transparent !important;
+  caret-color: transparent;
+  cursor: pointer;
+}}
+{picker} [role="group"]::before {{
+{_FLAG_BOX}
+  position: absolute;
+  left: 10px;
+  top: 9px;
+  background: url("{flag_data_uri(current)}") center / cover;
+}}
+{picker} [role="group"]::after {{
+  content: "{current.upper()}";
+  position: absolute;
+  left: 36px;
+  top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: {TEXT};
+  pointer-events: none;
+}}
+[data-testid="stSelectboxVirtualDropdown"]:has({listbox}) {{ min-width: 150px; }}
+{listbox} [role="option"] > div {{ display: flex; align-items: center; gap: 10px; }}
+{listbox} [role="option"] > div::before {{
+{_FLAG_BOX}
+  flex: none;
+}}
+{options}
+</style>"""
+
+
+def inject_global_css(page_files: list[str], languages: tuple[str, ...], current: str) -> None:
+    """Add the shared stylesheet, the menu icons for the pages (in menu order) and the
+    language dropdown's look (st.html with only a <style> takes no space)."""
+    st.html(GLOBAL_CSS + nav_icon_css(page_files) + language_picker_css(languages, current))
 
 
 # The container every page runs in (see app.py); its key gives the 22px gaps.

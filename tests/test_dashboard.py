@@ -19,7 +19,7 @@ import streamlit as st
 from sqlalchemy.engine import Engine
 from streamlit.testing.v1 import AppTest
 from streamlit.testing.v1.element_tree import Html
-from ui import sidebar_footer_html
+from ui import LANGUAGE_PICKER_LABEL, sidebar_footer_html
 
 from real_estate_pipeline.analysis.listings import ListingStats
 from real_estate_pipeline.analysis.market import ComparableStats
@@ -168,15 +168,16 @@ def test_app_shows_the_data_sources_when_the_database_answers(monkeypatch: pytes
     assert sidebar_footer_html(STATUS.latest_sale, AS_OF) in _html(app.sidebar)
 
 
-# --- The language switch (task 4.2.9a) ----------------------------------------------
+# --- The language dropdown (task 4.2.9a) --------------------------------------------
 
 
 def test_app_starts_in_english_without_address_or_browser_language():
     # The test runner sends no browser language, so nothing chooses French.
     app = run_app()
     assert not app.exception
-    switch = app.segmented_control(key="language")
-    assert switch.value == "en" and switch.options == ["FR", "EN"]
+    picker = app.selectbox(key="language")
+    assert picker.value == "en" and picker.options == ["Français", "English"]
+    assert picker.label == LANGUAGE_PICKER_LABEL  # the open list's flags find it by it
     assert app.query_params["lang"] == "en"
 
 
@@ -185,33 +186,35 @@ def test_lang_in_the_address_opens_the_app_in_french():
     app.query_params["lang"] = "fr"
     app.run()
     assert not app.exception
-    assert app.segmented_control(key="language").value == "fr"
+    assert app.selectbox(key="language").value == "fr"
     assert [warning.value for warning in app.sidebar.warning] == [
         "La base de données est inaccessible pour le moment. Si le projet Supabase est en "
         "pause, réactivez-le dans le tableau de bord Supabase, puis rechargez cette page."
     ]
 
 
-def test_the_switch_changes_the_language_and_the_address_follows():
+def test_the_dropdown_changes_the_language_and_the_address_follows():
     app = run_app()
-    app.segmented_control(key="language").set_value("fr").run()
+    app.selectbox(key="language").set_value("fr").run()
     assert not app.exception
     assert app.query_params["lang"] == "fr"
     assert app.sidebar.warning[0].value.startswith("La base de données")
-    app.segmented_control(key="language").set_value("en").run()
+    app.selectbox(key="language").set_value("en").run()
     assert app.query_params["lang"] == "en"
     assert app.sidebar.warning[0].value.startswith("The database")
 
 
-def test_clicking_the_selected_language_keeps_it():
-    # A segmented control empties when its selected option is clicked again; the app
-    # then keeps the language the visitor had rather than falling back to English.
+def test_the_language_is_chosen_once_per_visit_then_the_dropdown_rules():
+    # The address and the browser only pick the first language of a visit; on later
+    # runs the dropdown's own value wins, and the address is set back to match it.
     app = AppTest.from_file(APP, default_timeout=TIMEOUT_SECONDS)
     app.query_params["lang"] = "fr"
     app.run()
-    app.segmented_control(key="language").set_value(None).run()
+    app.query_params["lang"] = "en"
+    app.run()
     assert not app.exception
-    assert app.segmented_control(key="language").value == "fr"
+    assert app.selectbox(key="language").value == "fr"
+    assert app.query_params["lang"] == "fr"
     assert app.sidebar.warning[0].value.startswith("La base de données")
 
 

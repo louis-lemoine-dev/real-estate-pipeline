@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+import i18n
 import pandas as pd
 import ui
 from theme import NAVY
@@ -46,6 +47,39 @@ def test_there_is_a_design_icon_for_every_page_keyed_by_its_file():
         "app_pages/check_price.py",
         "app_pages/opportunities.py",
     ]
+
+
+def test_every_language_has_a_flag_and_its_own_name():
+    # Adding a language to the dropdown means one flag here and one name in i18n.
+    assert set(ui.FLAGS) == set(i18n.LANGUAGES) == set(i18n.LANGUAGE_NAMES)
+    assert i18n.LANGUAGE_NAMES == {"fr": "Français", "en": "English"}  # never translated
+    for code in i18n.LANGUAGES:
+        uri = ui.flag_data_uri(code)
+        assert uri.startswith("data:image/svg+xml,%3Csvg") and '"' not in uri
+
+
+def _rule(css: str, selector: str) -> str:
+    return css[css.index(selector + " {") :].split("}")[0]
+
+
+def test_the_closed_dropdown_shows_the_current_flag_and_code():
+    picker = f".st-key-{ui.LANGUAGE_PICKER}"
+    for current, other in (("fr", "en"), ("en", "fr")):
+        css = ui.language_picker_css(i18n.LANGUAGES, current)
+        flag = _rule(css, f'{picker} [role="group"]::before')
+        assert ui.flag_data_uri(current) in flag and ui.flag_data_uri(other) not in flag
+        assert f'content: "{current.upper()}";' in _rule(css, f'{picker} [role="group"]::after')
+    # The name stays the box's real text (for screen readers), only painted transparent.
+    assert "color: transparent" in _rule(css, f'{picker} input[role="combobox"]')
+    assert "position: absolute" in _rule(css, picker)  # lifted into the logo row
+
+
+def test_the_open_list_shows_each_flag_in_list_order():
+    css = ui.language_picker_css(("en", "fr"), "fr")
+    listbox = f'[role="listbox"][aria-label="{ui.LANGUAGE_PICKER_LABEL}"]'
+    first = _rule(css, f'{listbox} [role="option"][data-key="0"] > div::before')
+    second = _rule(css, f'{listbox} [role="option"][data-key="1"] > div::before')
+    assert ui.flag_data_uri("en") in first and ui.flag_data_uri("fr") in second
 
 
 def test_icon_data_uri_is_an_encoded_stroke_svg():

@@ -20,9 +20,11 @@ from contextvars import ContextVar
 
 ENGLISH = "en"
 FRENCH = "fr"
-LANGUAGES = (FRENCH, ENGLISH)  # the order of the switch: FR | EN
+LANGUAGES = (FRENCH, ENGLISH)  # the order of the language list
 DEFAULT = ENGLISH
-SWITCH_LABELS = {FRENCH: "FR", ENGLISH: "EN"}
+# Each language under its own name, the usual convention: a visitor finds their
+# language even on a page written in one they cannot read. Never translated.
+LANGUAGE_NAMES = {FRENCH: "Français", ENGLISH: "English"}
 
 _current: ContextVar[str] = ContextVar("dashboard_language", default=DEFAULT)
 

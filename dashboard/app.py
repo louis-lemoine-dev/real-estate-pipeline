@@ -14,38 +14,38 @@ import streamlit as st
 from data_access import load_status, show_data_status
 from i18n import (
     ENGLISH,
+    LANGUAGE_NAMES,
     LANGUAGES,
-    SWITCH_LABELS,
     is_french,
     resolve_language,
     set_language,
     t,
     use,
 )
-from ui import PAGE, inject_global_css
+from ui import LANGUAGE_PICKER, LANGUAGE_PICKER_LABEL, PAGE, inject_global_css
 
 st.set_page_config(page_title="Toulon Market", page_icon=":material/home:", layout="wide")
 
 # --- Language ----------------------------------------------------------------------
-# The FR | EN switch sits in the sidebar. A visit starts in the language of the address
-# (?lang=fr), else of the browser, else English (i18n.resolve_language); the address
-# then follows the switch, so a copied link opens in the language on screen.
+# The language dropdown sits in the logo row (placed there by the stylesheet, see
+# ui.language_picker_css). A visit starts in the language of the address (?lang=fr),
+# else of the browser, else English (i18n.resolve_language); the address then follows
+# the dropdown, so a copied link opens in the language on screen.
 LANGUAGE_KEY = "language"
 
-if st.session_state.get(LANGUAGE_KEY) is None:
-    # First run of this visit, or the visitor clicked the language already selected,
-    # which empties a segmented control. The address always carries the language on
-    # screen (set below), so reading it again keeps the language they had.
+if LANGUAGE_KEY not in st.session_state:
+    # First run of this visit.
     st.session_state[LANGUAGE_KEY] = resolve_language(
         st.query_params.get("lang"), st.context.locale
     )
-st.sidebar.segmented_control(
-    "Language / Langue",
-    LANGUAGES,
-    format_func=SWITCH_LABELS.__getitem__,
-    key=LANGUAGE_KEY,
-    label_visibility="collapsed",
-)
+with st.sidebar.container(key=LANGUAGE_PICKER):
+    st.selectbox(
+        LANGUAGE_PICKER_LABEL,
+        LANGUAGES,
+        format_func=LANGUAGE_NAMES.__getitem__,
+        key=LANGUAGE_KEY,
+        label_visibility="collapsed",
+    )
 language = st.session_state[LANGUAGE_KEY]
 set_language(language)
 st.query_params["lang"] = language
@@ -97,7 +97,7 @@ PAGE_FILES = [
 # The house icon and "Toulon Market" at the top of the sidebar, as in the design.
 LOGO = Path(__file__).parent / "static" / "logo.svg"
 
-inject_global_css(PAGE_FILES)
+inject_global_css(PAGE_FILES, LANGUAGES, language)
 st.logo(str(LOGO), size="large")
 navigation = st.navigation(PAGES)
 # Pages still written in English only (until tasks 4.2.9b and 4.2.9c). In French they
