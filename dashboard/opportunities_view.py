@@ -11,8 +11,9 @@ from __future__ import annotations
 from html import escape
 
 import pandas as pd
-from formatting import percent, window_period
-from i18n import segment_plural
+from formatting import day, euros, month_short, number, percent, window_period
+from i18n import UNIT_M2, count_noun, is_french, located, segment_plural, t, t_count
+from i18n import place as place_words
 from sold_view import TOULON
 from theme import NAVY, TERRACOTTA
 from ui import gap_pill_html
@@ -20,39 +21,50 @@ from ui import gap_pill_html
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES, LOCAL_TIMEZONE
 from real_estate_pipeline.analysis.opportunities import RankedListings
 
-ORDER_LABELS = {
-    "gap": "Furthest below the sold median",
-    "price_per_m2": "Price per m², low to high",
-    "newest": "Newest first",
-}
-SUBTITLE = (
-    "Live listings ordered by how far their price per m² is below the sold median for "
-    "their commune and type."
-)
-BANNER = (
-    '**"Live" does not mean "still for sale".** Only about 140 Toulon results are reachable '
-    "and the list shifts between runs. A low price per m² can also reflect condition, floor "
-    "or view, which the data does not know."
-)
-HOW_TITLE = "How the order works"
-LATER_TITLE = "Later"
-LATER_TEXT = (
-    "An AI score per listing is planned for a later phase and would appear as an extra "
-    "column here. It is not part of this version."
-)
-# ParuVendu's labels, in English for the "Listing" column.
+ORDERS = ("gap", "price_per_m2", "newest")
+# ParuVendu's labels, in English for the "Listing" column (French keeps the source's).
 TYPE_LABELS = {"Appartement": "Apartment", "Maison": "House", "Villa": "Villa"}
 _HEADERS = [
     ("#", ""),
-    ("Listing", ""),
-    ("Surface", "tm-num"),
-    ("Rooms", "tm-num"),
-    ("Price", "tm-num"),
+    ("opp.col.listing", ""),
+    ("opp.col.surface", "tm-num"),
+    ("asking.rooms", "tm-num"),
+    ("opp.col.price", "tm-num"),
     ("€/m²", "tm-num"),
-    ("Vs sold median", ""),
-    ("Price drops", ""),
-    ("First seen", ""),
+    ("opp.col.gap", ""),
+    ("asking.drops.title", ""),
+    ("opp.col.first_seen", ""),
 ]
+
+
+def order_label(order: str) -> str:
+    """ "Furthest below the sold median" / "Le plus sous la médiane des ventes"."""
+    return t(f"opp.order.{order}")
+
+
+def subtitle() -> str:
+    return t("opp.subtitle")
+
+
+def banner() -> str:
+    return t("opp.banner")
+
+
+def how_title() -> str:
+    return t("opp.how.title")
+
+
+def later_title() -> str:
+    return t("opp.later.title")
+
+
+def later_text() -> str:
+    return t("opp.later")
+
+
+def bad_range_text(low: float, high: float) -> str:
+    """When "Surface from" is above "to"."""
+    return t("opp.bad_range", low=f"{low:g}", high=f"{high:g}")
 
 
 def commune_options(listings: pd.DataFrame) -> list[str]:
@@ -67,59 +79,68 @@ def commune_options(listings: pd.DataFrame) -> list[str]:
 def how_text(result: RankedListings) -> str:
     """ "How the order works", with the real window and the size caveat."""
     period = window_period(result.sold.window_start, result.sold.window_end)
-    return (
-        "A plain rule: each listing's price per m² against the sold median of its commune and "
-        f"type over {period}. The gap is information, not a verdict, so it carries no red or "
-        "green. The sold median covers all sizes: small flats usually sell for more per m², so "
-        "a size range narrows the listings, not the median."
-    )
+    return t("opp.how", period=period)
 
 
 def range_text(surface_min: float | None, surface_max: float | None) -> str | None:
     """ "25–90 m²", "from 25 m²", "up to 90 m²"; None without a range."""
     if surface_min is not None and surface_max is not None:
-        return f"{surface_min:g}–{surface_max:g} m²"
+        return f"{surface_min:g}–{surface_max:g}{UNIT_M2}"
     if surface_min is not None:
-        return f"from {surface_min:g} m²"
+        return t("opp.range.from", low=f"{surface_min:g}")
     if surface_max is not None:
-        return f"up to {surface_max:g} m²"
+        return t("opp.range.to", high=f"{surface_max:g}")
     return None
 
 
 def place(result: RankedListings) -> str:
-    """ "Toulon apartments"."""
-    return f"{COMMUNE_NAMES[result.commune_code]} {segment_plural(result.segment)}"
+    """ "Toulon apartments" / "appartements à Toulon"."""
+    return place_words(COMMUNE_NAMES[result.commune_code], result.segment)
 
 
 def summary_html(result: RankedListings, surface_range: str | None) -> str:
     """The line above the table: what is ranked, what is not, and what it is compared with."""
-    left = f"<b>{result.ranked_count}</b> {escape(place(result))} with a surface"
+    left = t(
+        "opp.summary.ranked",
+        count=f"<b>{number(result.ranked_count)}</b>",
+        place=escape(place(result)),
+    )
     if surface_range:
         left += f", {escape(surface_range)}"
     extras = []
     if result.without_surface:
-        verb = "is" if result.without_surface == 1 else "are"
-        extras.append(f"{result.without_surface} without a surface {verb} not ranked")
+        extras.append(
+            t_count(
+                "opp.summary.no_surface",
+                result.without_surface,
+                count=number(result.without_surface),
+            )
+        )
     if result.outside_range:
-        extras.append(f"{result.outside_range} outside {escape(surface_range or '')}")
+        extras.append(
+            t(
+                "opp.summary.outside",
+                count=number(result.outside_range),
+                range=escape(surface_range or ""),
+            )
+        )
     if extras:
         left += f' · <span class="tm-muted" style="font-size:14px">{" · ".join(extras)}</span>'
     sold = result.sold
     period = window_period(sold.window_start, sold.window_end)
     if sold.median_price_per_m2 is None:
-        right = (
-            f"No sold median for {escape(place(result))} in {period}, so listings are ordered "
-            "by price per m²."
-        )
+        right = t("opp.summary.no_median", place=escape(place(result)), period=period)
     else:
-        sales = "1 sale" if sold.sale_count == 1 else f"{sold.sale_count:,} sales"
-        right = (
-            f'Compared with: sold median <b style="color:{NAVY}">'
-            f"{sold.median_price_per_m2:,.0f} €/m²</b>, {escape(place(result))}, {period} "
-            f"({sales})"
+        median = f'<b style="color:{NAVY}">{number(sold.median_price_per_m2)} €/m²</b>'
+        right = t(
+            "opp.summary.compared",
+            median=median,
+            place=escape(place(result)),
+            period=period,
+            sales=count_noun(sold.sale_count, "sale", number(sold.sale_count)),
         )
         if sold.low_sample:
-            right += ' <span class="tm-chip">Low sample</span>'
+            right += f' <span class="tm-chip">{escape(t("common.low_sample"))}</span>'
     return (
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;'
         f'flex-wrap:wrap;font-size:14px"><div>{left}</div>'
@@ -129,24 +150,31 @@ def summary_html(result: RankedListings, surface_range: str | None) -> str:
 
 def listing_label(property_type: str, commune_code: str) -> str:
     """ "Apartment, Toulon"."""
-    kind = TYPE_LABELS.get(property_type, property_type)
+    kind = property_type if is_french() else TYPE_LABELS.get(property_type, property_type)
     return f"{kind}, {COMMUNE_NAMES[commune_code]}"
 
 
 def surface_text(surface: float) -> str:
-    """48.0 -> "48 m²", 47.5 -> "47.5 m²"."""
-    return f"{surface:,.1f}".removesuffix(".0") + " m²"
+    """48.0 -> "48 m²", 47.5 -> "47.5 m²" / "47,5 m²"."""
+    text = number(surface, 1)
+    return text.removesuffix(",0" if is_french() else ".0") + UNIT_M2
 
 
 def drops_text(count: int) -> str:
-    return "none" if count == 0 else "1 drop" if count == 1 else f"{count} drops"
+    """ "none", "1 drop", "2 drops" / "aucune", "1 baisse", "2 baisses"."""
+    return t("opp.drops.none") if count == 0 else count_noun(count, "drop", number(count))
 
 
 def first_seen_text(moment: pd.Timestamp, latest_year: int) -> str:
     """ "20 Nov" in Paris time; the year is added when it is not the current data year."""
     local = moment.tz_convert(LOCAL_TIMEZONE)
-    text = f"{local.day} {local:%b}"
+    text = f"{day(local)} {month_short(local)}"
     return text if local.year == latest_year else f"{text} {local.year}"
+
+
+def _header(key: str) -> str:
+    """A column title: a catalogue key, or a symbol shown as it is ("#", "€/m²")."""
+    return escape(t(key)) if "." in key else key
 
 
 def table_html(result: RankedListings) -> str:
@@ -156,8 +184,10 @@ def table_html(result: RankedListings) -> str:
         int(rows["first_seen_at"].max().tz_convert(LOCAL_TIMEZONE).year) if len(rows) else 0
     )
     head = "".join(
-        f'<th scope="col" class="{cls}">{name}</th>' if cls else f'<th scope="col">{name}</th>'
-        for name, cls in _HEADERS
+        f'<th scope="col" class="{cls}">{_header(key)}</th>'
+        if cls
+        else f'<th scope="col">{_header(key)}</th>'
+        for key, cls in _HEADERS
     )
     body = []
     for row in rows.to_dict("records"):
@@ -175,9 +205,9 @@ def table_html(result: RankedListings) -> str:
             f"{label}</a></td>"
             f'<td class="tm-num">{surface_text(float(row["surface_m2"]))}</td>'
             f'<td class="tm-num">{"—" if pd.isna(rooms) else int(rooms)}</td>'
-            f'<td class="tm-num">{int(row["price"]):,} €</td>'
+            f'<td class="tm-num">{euros(int(row["price"]))}</td>'
             f'<td class="tm-num" style="color:{TERRACOTTA};font-weight:600">'
-            f"{float(row['price_per_m2']):,.0f}</td>"
+            f"{number(float(row['price_per_m2']))}</td>"
             f"<td>{gap_cell}</td>"
             f'<td class="tm-muted">{drops_text(int(row["price_drops"]))}</td>'
             f'<td class="tm-muted">{first_seen_text(row["first_seen_at"], latest_year)}</td></tr>'
@@ -190,17 +220,16 @@ def table_html(result: RankedListings) -> str:
 
 def footer_text(result: RankedListings) -> str:
     """ "Showing 102 of 102 · each listing links to its ParuVendu page"."""
-    return (
-        f"Showing {result.ranked_count} of {result.ranked_count} · each listing links to its "
-        "ParuVendu page"
-    )
+    return t("opp.footer", count=number(result.ranked_count))
 
 
 def empty_text(result: RankedListings, surface_range: str | None) -> str:
     """What the table panel says when nothing is ranked."""
     if result.live_count == 0:
         commune = COMMUNE_NAMES[result.commune_code]
-        return f"No live {segment_plural(result.segment)} listed in {commune} yet."
+        return t(
+            "asking.card.none", plural=segment_plural(result.segment), located=located(commune)
+        )
     if surface_range and result.outside_range:
-        return f"No {place(result)} with a surface {surface_range}."
-    return f"No {place(result)} with a surface, so none can be ranked."
+        return t("opp.empty.range", place=place(result), range=surface_range)
+    return t("opp.empty.no_surface", place=place(result))

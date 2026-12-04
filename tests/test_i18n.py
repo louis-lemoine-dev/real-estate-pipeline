@@ -51,7 +51,7 @@ def test_core_terms_agreed_with_louis():
         "frame.nav.asking": "Prix affichés",
         "frame.nav.check": "Évaluer un prix",
         "frame.nav.opportunities": "Opportunités",
-        "sold.card.median": "Prix médian au m²",
+        "sold.card.median": "Prix médian au\u00a0m²",
         "sold.card.range": "Fourchette courante (25e–75e)",
         "common.low_sample": "Échantillon faible",
     }
@@ -195,3 +195,31 @@ def test_chart_locale_follows_the_language():
     }
     assert french["time"]["shortMonths"][11] == "déc."
     assert french["time"]["months"][0] == "janvier"
+
+
+def test_of_place_and_within_in_each_language():
+    assert i18n.of_place("Toulon", "apartment") == "Toulon apartments"
+    assert i18n.of_place("Toulon", "apartment", 1) == "Toulon apartment"
+    assert i18n.within("Toulon") == "within Toulon"
+    with i18n.use("fr"):
+        assert i18n.of_place("Toulon", "apartment") == "d'appartements à Toulon"  # de + a
+        assert i18n.of_place("Le Pradet", "house") == "de maisons au Pradet"
+        assert i18n.of_place("Toulon", "apartment", 1) == "d'appartements à Toulon"
+        assert i18n.within("Les Arcs") == "aux Arcs"
+
+
+def test_m2_and_french_units_are_held_to_what_comes_before():
+    # "m²" never starts a line (both languages); in French, € and % stay with their number.
+    assert i18n.t("sold.card.median") == f"Median price per{NBSP}m²"
+    assert i18n.t("check.per_m2", amount="2,823") == f"2,823 € per{NBSP}m²"  # English € as is
+    with i18n.use("fr"):
+        assert i18n.t("sold.card.median") == f"Prix médian au{NBSP}m²"
+        assert i18n.t("check.per_m2", amount="2 823") == f"2 823{NBSP}€ le{NBSP}m²"
+        assert i18n.t("sold.change.since", percent="+3,2 %", year=2024) == (
+            f"+3,2{NBSP}% depuis 2024"
+        )
+    for code in ("en", "fr"):
+        with i18n.use(code):
+            assert all(
+                " m²" not in i18n.t(key) for key in i18n.TEXTS if "{" not in i18n.TEXTS[key][0]
+            )

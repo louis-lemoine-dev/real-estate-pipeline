@@ -12,25 +12,25 @@ import data_access
 import sold_view
 import streamlit as st
 import ui
-from i18n import SEGMENTS, segment_label
+from i18n import SEGMENTS, segment_label, t
 
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 from real_estate_pipeline.analysis.price_check import check_price
 
 with st.sidebar:
-    ui.html(f'<div class="tm-muted" style="line-height:1.6">{view.SIDEBAR_NOTE}</div>')
+    ui.html(f'<div class="tm-muted" style="line-height:1.6">{view.sidebar_note()}</div>')
 
 latest = data_access.read_or_stop(data_access.latest_sale)
 
-ui.page_header("Check a price", view.SUBTITLE)
+ui.page_header(t("frame.nav.check"), view.subtitle())
 
 # --- Your property -----------------------------------------------------------------
 with st.container(key=f"{ui.PANEL}{ui.FORM}property"):
     mode = (
         st.segmented_control(
-            "I am",
+            t("check.mode"),
             list(view.MODES),
-            format_func=view.MODES.__getitem__,
+            format_func=view.mode_label,
             default="buy",
             required=True,
             label_visibility="collapsed",
@@ -40,19 +40,19 @@ with st.container(key=f"{ui.PANEL}{ui.FORM}property"):
     )
     fields = st.columns(4)
     commune = fields[0].selectbox(
-        "Commune",
+        t("common.commune"),
         sold_view.commune_options(),
         format_func=COMMUNE_NAMES.__getitem__,
         key="check_commune",
     )
     segment = fields[1].selectbox(
-        "Property type",
+        t("common.type"),
         list(SEGMENTS),
         format_func=segment_label,
         key="check_segment",
     )
     surface = fields[2].number_input(
-        "Surface (m²)",
+        t("check.surface"),
         min_value=1,
         max_value=10_000,
         value=view.DEFAULT_SURFACE,
@@ -60,7 +60,7 @@ with st.container(key=f"{ui.PANEL}{ui.FORM}property"):
         key="check_surface",
     )
     price = fields[3].number_input(
-        view.PRICE_LABELS[mode],
+        view.price_label(mode),
         min_value=1_000,
         max_value=100_000_000,
         value=view.DEFAULT_PRICE,
@@ -84,21 +84,20 @@ if badge:
         badge,
         icon=":material/warning:",
         color="yellow",
-        help="Fewer than 30 sales or 30 listings with a surface on one side: the figures "
-        "are shown, but they can move a lot.",
+        help=t("check.low_sample.help"),
     )
 
 # --- Where the price sits ----------------------------------------------------------
 with st.container(key=f"{ui.PANEL}where"):
-    title = "Where this price sits" if mode == "buy" else "Where your price sits"
+    title = t(f"check.where.{mode}")
     if mode == "buy":
         head, switch = st.columns([3, 1.3], vertical_alignment="center")
         head.subheader(title, anchor=False)
         unit = (
             switch.segmented_control(
-                "Show prices as",
+                t("check.unit"),
                 list(view.UNITS),
-                format_func=view.UNITS.__getitem__,
+                format_func=view.unit_label,
                 default="total",
                 required=True,
                 label_visibility="collapsed",
@@ -114,14 +113,11 @@ with st.container(key=f"{ui.PANEL}where"):
 # --- The beige panel ---------------------------------------------------------------
 if mode == "buy":
     with st.container(key=f"{ui.NOTE}anchor"):
-        ui.html(
-            '<div style="font-size:15px;font-weight:600">'
-            "A range from our data to anchor your offer</div>"
-        )
+        ui.html(f'<div style="font-size:15px;font-weight:600">{t("check.anchor.title")}</div>')
         st.markdown(view.anchor_text(check))
 else:
     with st.container(key=f"{ui.NOTE}why"):
-        ui.html('<div style="font-size:15px;font-weight:600">Why this range</div>')
+        ui.html(f'<div style="font-size:15px;font-weight:600">{t("check.why.title")}</div>')
         st.markdown("\n".join(f"- {line}" for line in view.why_lines(check)))
 
-st.warning(view.BANNER, icon=":material/warning:")
+st.warning(view.banner(), icon=":material/warning:")

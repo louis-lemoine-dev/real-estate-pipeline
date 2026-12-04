@@ -48,13 +48,8 @@ class SegmentFigures:
     price_drop_events: int
 
 
-def listings_word(count: int, adjective: str = "") -> str:
-    """3 -> "3 listings" / "3 annonces", 1 -> "1 listing".
-
-    `adjective` ("similar") is English only, for page 4 until it is translated (4.2.9c).
-    """
-    if adjective:
-        return f"{count} {adjective} {'listing' if count == 1 else 'listings'}"
+def listings_word(count: int) -> str:
+    """3 -> "3 listings" / "3 annonces", 1 -> "1 listing"."""
     return count_noun(count, "listing", number(count))
 
 

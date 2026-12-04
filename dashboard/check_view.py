@@ -14,38 +14,53 @@ from datetime import date
 from html import escape
 
 from asking_view import listings_word
-from formatting import percent, window_period
-from i18n import segment_plural
+from formatting import euro_range, euros, month_year, number, percent, window_period
+from i18n import count_noun, of_place, t, t_count, within
+from i18n import place as place_words
 from theme import MUTED, NAVY, TERRACOTTA, TEXT
 from ui import GRID
 
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 from real_estate_pipeline.analysis.price_check import Band, Position, PriceCheck
 
-MODES = {"buy": "I am buying", "sell": "I am selling"}
-UNITS = {"total": "Total price", "m2": "Per m²"}
+MODES = ("buy", "sell")
+UNITS = ("total", "m2")
 DEFAULT_SURFACE = 62  # the design's example: a 62 m² flat at 175,000 €
 DEFAULT_PRICE = 175_000
-PRICE_LABELS = {"buy": "Advertised price (€)", "sell": "Price you hope for (€)"}
-SIDEBAR_NOTE = (
-    "Type the figures of any property, even one that is not on ParuVendu. Nothing is saved."
-)
-SUBTITLE = (
-    "How the market prices a property, from recent sales and current listings of the same "
-    "commune and type."
-)
-BANNER = (
-    "**Read with care.** Listing figures come from listings we can still see, which may "
-    "already be sold. A commune or type with fewer than 30 sales or listings shows a "
-    "low-sample tag next to its figures."
-)
-NOT_IN_DATA = "floor, condition, view and exact location"
-NOUNS = {"apartment": "flat", "house": "house"}
-POSITION_WORDS: dict[Position, str] = {
-    "below": "below the range",
-    "inside": "inside the range",
-    "above": "above the range",
-}
+
+
+def mode_label(mode: str) -> str:
+    """ "I am buying" / "J'achète"."""
+    return t(f"check.mode.{mode}")
+
+
+def unit_label(unit: str) -> str:
+    """ "Total price" / "Prix total"."""
+    return t(f"check.unit.{unit}")
+
+
+def price_label(mode: str) -> str:
+    """The price box: "Advertised price (€)" when buying, "Price you hope for (€)" selling."""
+    return t(f"check.price.{mode}")
+
+
+def sidebar_note() -> str:
+    return t("check.sidebar")
+
+
+def subtitle() -> str:
+    return t("check.subtitle")
+
+
+def banner() -> str:
+    return t("check.banner")
+
+
+def position_words(position: Position) -> str:
+    """ "inside the range" / "dans la fourchette"."""
+    return t(f"check.position.{position}")
+
+
 # Under this many euros (or this many percent), a gap reads "about the same".
 SAME_EUROS = 500
 SAME_PERCENT = 0.5
@@ -57,8 +72,8 @@ def thousand(value: float) -> int:
 
 
 def money(value: float) -> str:
-    """175000 -> "175,000 €"."""
-    return f"{value:,.0f} €"
+    """175000 -> "175,000 €" / "175 000 €"."""
+    return euros(value)
 
 
 def total_range(band: Band, surface: float) -> str:
@@ -66,7 +81,7 @@ def total_range(band: Band, surface: float) -> str:
     low, high = band.total(band.q25, surface), band.total(band.q75, surface)
     if low is None or high is None:
         return "—"
-    return f"{thousand(low):,} – {thousand(high):,} €"
+    return euro_range(thousand(low), thousand(high))
 
 
 def typical_total(band: Band, surface: float) -> int | None:
@@ -81,18 +96,23 @@ def sold_period(check: PriceCheck) -> str:
 
 
 def place(check: PriceCheck) -> str:
-    """ "Toulon apartments"."""
-    return f"{COMMUNE_NAMES[check.commune_code]} {segment_plural(check.segment)}"
+    """ "Toulon apartments" / "appartements à Toulon"."""
+    return place_words(COMMUNE_NAMES[check.commune_code], check.segment)
+
+
+def _of_place(check: PriceCheck, count: int = 2) -> str:
+    """ "Toulon apartments" / "d'appartements à Toulon", after "sale of" / "vente"."""
+    return of_place(COMMUNE_NAMES[check.commune_code], check.segment, count)
 
 
 def gap_euros_text(gap: float | None) -> str:
     """ "About 8,000 € above" / "About 3,000 € below" / "About the typical sale"."""
     if gap is None:
-        return "No typical sale to compare with"
+        return t("check.gap.none")
     if abs(gap) < SAME_EUROS:
-        return "About the typical sale"
+        return t("check.gap.same")
     side = "above" if gap > 0 else "below"
-    return f"About {thousand(abs(gap)):,} € {side}"
+    return t(f"check.gap.{side}", amount=euros(thousand(abs(gap))))
 
 
 # --- The three cards ----------------------------------------------------------------
@@ -111,16 +131,22 @@ def buy_cards(check: PriceCheck) -> list[Card]:
     """Advertised at · the market prices it at · advertised vs typical sale."""
     typical = typical_total(check.sold, check.surface)
     return [
-        Card("Advertised at", money(check.price), f"{check.price_per_m2:,.0f} € per m²"),
         Card(
-            "The market prices it at",
+            t("check.card.advertised"),
+            money(check.price),
+            t("check.per_m2", amount=number(check.price_per_m2)),
+        ),
+        Card(
+            t("check.card.market"),
             total_range(check.sold, check.surface),
-            "No sale in this window" if typical is None else f"Typical sale ≈ {typical:,} €",
+            t("sold.sample.none")
+            if typical is None
+            else t("check.card.typical", amount=euros(typical)),
             color=NAVY,
             small=True,
         ),
         Card(
-            "Advertised vs typical sale",
+            t("check.card.vs_typical"),
             percent(check.vs_typical_pct),
             gap_euros_text(check.vs_typical_eur),
         ),
@@ -130,13 +156,13 @@ def buy_cards(check: PriceCheck) -> list[Card]:
 def hoped_sub(check: PriceCheck) -> str:
     """ "+4.9 % above typical · inside the range"."""
     if check.vs_typical_pct is None or check.sold_position is None:
-        return "No sale to compare with"
+        return t("check.hoped.none")
     pct = check.vs_typical_pct
     if abs(pct) < SAME_PERCENT:
-        compared = "about the typical sale"
+        compared = t("check.hoped.same")
     else:
-        compared = f"{percent(pct)} {'above' if pct > 0 else 'below'} typical"
-    return f"{compared} · {POSITION_WORDS[check.sold_position]}"
+        compared = t(f"check.hoped.{'above' if pct > 0 else 'below'}", percent=percent(pct))
+    return f"{compared} · {position_words(check.sold_position)}"
 
 
 def sell_cards(check: PriceCheck) -> list[Card]:
@@ -145,25 +171,32 @@ def sell_cards(check: PriceCheck) -> list[Card]:
     median = check.sold.median
     return [
         Card(
-            "You can expect roughly",
+            t("check.card.expect"),
             total_range(check.sold, check.surface),
-            "No sale in this window"
+            t("sold.sample.none")
             if typical is None
-            else f"Middle half of {sold_period(check)} sales, for {check.surface:,.0f} m²",
+            else t(
+                "check.card.expect.sub",
+                period=sold_period(check),
+                surface=number(check.surface),
+            ),
             color=NAVY,
             small=True,
         ),
         Card(
-            "Most likely around",
-            "—" if typical is None else f"{typical:,} €",
-            "No typical sale" if median is None else f"The typical sale, {median:,.0f} € per m²",
+            t("check.card.likely"),
+            "—" if typical is None else euros(typical),
+            t("check.card.likely.none")
+            if median is None
+            else t("check.card.likely.sub", amount=number(median)),
         ),
-        Card("Your hoped-for price", money(check.price), hoped_sub(check)),
+        Card(t("check.card.hoped"), money(check.price), hoped_sub(check)),
     ]
 
 
 def sales_word(count: int) -> str:
-    return "1 sale" if count == 1 else f"{count:,} sales"
+    """ "1 sale", "2,582 sales" / "2 582 ventes"."""
+    return count_noun(count, "sale", number(count))
 
 
 def low_sample_text(check: PriceCheck) -> str | None:
@@ -176,7 +209,7 @@ def low_sample_text(check: PriceCheck) -> str | None:
     parts = [sales_word(check.sold.count)]
     if check.asking.count:
         parts.append(listings_word(check.asking.count))
-    return f"Low sample ({', '.join(parts)})"
+    return t("check.low_sample", counts=", ".join(parts))
 
 
 # --- The two range bars ---------------------------------------------------------------
@@ -230,7 +263,7 @@ def bar_scale(values: list[float]) -> BarScale:
 
 def value_label(value: float, unit: str) -> str:
     """Totals to the nearest 1,000 ("132,000"), per m² to the euro ("2,123")."""
-    return f"{thousand(value):,}" if unit == "total" else f"{value:,.0f}"
+    return number(thousand(value)) if unit == "total" else number(value)
 
 
 def _labels(
@@ -290,7 +323,7 @@ def bar_svg(
 
 
 def _row_label(title: str, color: str, detail: str, low_sample: bool) -> str:
-    chip = ' <span class="tm-chip">Low sample</span>' if low_sample else ""
+    chip = f' <span class="tm-chip">{escape(t("common.low_sample"))}</span>' if low_sample else ""
     return (
         f'<div><div style="font-weight:600;color:{color}">{escape(title)}{chip}</div>'
         f'<div class="tm-muted" style="font-size:13px">{escape(detail)}</div></div>'
@@ -305,40 +338,47 @@ def _describe(
     price_value: float,
     position: Position | None,
 ) -> str:
-    what = "euros" if unit == "total" else "euros per square metre"
-    where = f"; {price_name} of {value_label(price_value, unit)} is " + (
-        POSITION_WORDS[position] if position else "not placed"
+    where = t(
+        "check.describe.where",
+        price_name=price_name,
+        value=value_label(price_value, unit),
+        position=position_words(position) if position else t("check.describe.not_placed"),
     )
-    return (
-        f"{name}: typical range {value_label(values[0], unit)} to {value_label(values[2], unit)} "
-        f"{what}, median {value_label(values[1], unit)}{where}"
+    return t(
+        "check.describe",
+        name=name,
+        low=value_label(values[0], unit),
+        high=value_label(values[2], unit),
+        unit=t("check.describe.euros" if unit == "total" else "check.describe.euros_m2"),
+        median=value_label(values[1], unit),
+        where=where,
     )
 
 
 def where_panel_html(check: PriceCheck, unit: str, mode: str, as_of: date | None) -> str:
     """The two bars (sold, then asking) with their labels, and the legend."""
     surface = check.surface
-    for_surface = f", for {surface:,.0f} m²" if unit == "total" else ""
+    for_surface = t("check.for_surface", surface=number(surface)) if unit == "total" else ""
     price_value = check.price if unit == "total" else check.price_per_m2
-    price_name = "this price" if mode == "buy" else "your price"
+    price_name = t(f"check.price_name.{mode}")
     sold_values = bar_values(check.sold, unit, surface)
     asking_values = bar_values(check.asking, unit, surface)
     shown = [v for vals in (sold_values, asking_values) if vals for v in vals] + [price_value]
     scale = bar_scale(shown)
-    sold_title = f"Sold, {sold_period(check)}"
+    sold_title = t("check.row.sold", period=sold_period(check))
     asking_title = (
-        "Your competition"
+        t("check.row.competition")
         if mode == "sell"
-        else f"Asking, {as_of:%b %Y}"
+        else t("check.row.asking", month=month_year(as_of))
         if as_of is not None
-        else "Asking"
+        else t("check.row.asking.undated")
     )
-    where = place(check)
     cells = []
     if sold_values is None:
+        no_sales = t("check.row.no_sales.text", of_place=_of_place(check))
         cells += [
-            _row_label(sold_title, NAVY, "No sales", False),
-            f'<div class="tm-muted">No sale of {escape(where)} in this window.</div>',
+            _row_label(sold_title, NAVY, t("check.row.no_sales"), False),
+            f'<div class="tm-muted">{escape(no_sales)}</div>',
         ]
     else:
         cells += [
@@ -355,15 +395,21 @@ def where_panel_html(check: PriceCheck, unit: str, mode: str, as_of: date | None
                 NAVY,
                 "dot",
                 _describe(
-                    "Sold prices", sold_values, unit, price_name, price_value, check.sold_position
+                    t("check.describe.sold"),
+                    sold_values,
+                    unit,
+                    price_name,
+                    price_value,
+                    check.sold_position,
                 ),
                 unit,
             ),
         ]
     if asking_values is None:
+        no_listings = t("check.row.no_listings.text", place=place(check))
         cells += [
-            _row_label(asking_title, TERRACOTTA, "No listings", False),
-            f'<div class="tm-muted">No listings for {escape(where)} yet.</div>',
+            _row_label(asking_title, TERRACOTTA, t("check.row.no_listings"), False),
+            f'<div class="tm-muted">{escape(no_listings)}</div>',
         ]
     else:
         cells += [
@@ -380,7 +426,7 @@ def where_panel_html(check: PriceCheck, unit: str, mode: str, as_of: date | None
                 TERRACOTTA,
                 "square",
                 _describe(
-                    "Asking prices",
+                    t("check.describe.asking"),
                     asking_values,
                     unit,
                     price_name,
@@ -397,9 +443,9 @@ def where_panel_html(check: PriceCheck, unit: str, mode: str, as_of: date | None
     legend = (
         f'<div style="display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:{MUTED}">'
         f'<span><svg width="4" height="14" aria-hidden="true"><rect width="3" height="14" '
-        f'rx="1.5" fill="{TEXT}"/></svg> {"This price" if mode == "buy" else "Your price"}'
-        "</span><span>Shaded: middle half (25th–75th pct)</span>"
-        "<span>Dot / square: typical (median)</span></div>"
+        f'rx="1.5" fill="{TEXT}"/></svg> {escape(t(f"check.legend.{mode}"))}</span>'
+        f"<span>{escape(t('check.legend.shaded'))}</span>"
+        f"<span>{escape(t('check.legend.marks'))}</span></div>"
     )
     return grid + legend
 
@@ -409,33 +455,35 @@ def where_panel_html(check: PriceCheck, unit: str, mode: str, as_of: date | None
 
 def anchor_text(check: PriceCheck) -> str:
     """Buying: "A range from our data to anchor your offer" (markdown, bold figures)."""
-    end = f"This is a range from data, not advice: {NOT_IN_DATA} are not in the data."
+    end = t("check.anchor.end", not_in_data=t("check.not_in_data"))
     typical = typical_total(check.sold, check.surface)
     if typical is None or check.vs_typical_pct is None or check.vs_typical_eur is None:
-        return f"There is no sale of {place(check)} in {sold_period(check)} to compare with. {end}"
-    noun = NOUNS[check.segment]
-    text = (
-        f"Recent sales of {place(check)} put a {check.surface:,.0f} m² {noun} at "
-        f"**{total_range(check.sold, check.surface)}**, typically **{typical:,} €**. "
+        return t("check.anchor.none", of_place=_of_place(check), period=sold_period(check), end=end)
+    text = t(
+        f"check.anchor.lead.{check.segment}",
+        of_place=_of_place(check),
+        surface=number(check.surface),
+        range=total_range(check.sold, check.surface),
+        typical=euros(typical),
     )
     gap = check.vs_typical_eur
     if abs(gap) < SAME_EUROS:
-        text += "This one is advertised at about the typical sale"
+        text += t("check.anchor.same")
     else:
-        side = "above" if gap > 0 else "below"
-        text += (
-            f"This one is advertised about {thousand(abs(gap)):,} € "
-            f"({abs(check.vs_typical_pct):.1f} %) {side} the typical sale"
+        text += t(
+            f"check.anchor.{'above' if gap > 0 else 'below'}",
+            amount=euros(thousand(abs(gap))),
+            percent=percent(abs(check.vs_typical_pct), sign=False),
         )
     asking = check.vs_asking_pct
     if asking is None:
-        text += ". "
+        text += t("check.anchor.asking.none")
     elif abs(asking) < SAME_PERCENT:
-        text += ", and in line with what similar listings ask today. "
+        text += t("check.anchor.asking.same")
     else:
-        text += (
-            f", and {abs(asking):.0f} % {'above' if asking > 0 else 'below'} what similar "
-            "listings ask today. "
+        text += t(
+            f"check.anchor.asking.{'above' if asking > 0 else 'below'}",
+            percent=percent(abs(asking), 0, sign=False),
         )
     return text + end
 
@@ -443,35 +491,53 @@ def anchor_text(check: PriceCheck) -> str:
 def why_lines(check: PriceCheck) -> list[str]:
     """Selling: the "Why this range" list."""
     commune = COMMUNE_NAMES[check.commune_code]
-    plural = segment_plural(check.segment)
     period = sold_period(check)
-    surface = f"{check.surface:,.0f} m²"
+    surface = f"{number(check.surface)} m²"  # t() holds "m²" to the number
     sold = check.sold
     lines = []
     if sold.q25 is None or sold.median is None or sold.q75 is None:
-        lines.append(f"No {commune} {plural} were resold in {period}, so there is no range.")
+        lines.append(t("check.why.none", of_place=_of_place(check), period=period))
     else:
-        verb = "was" if sold.count == 1 else "were"
-        noun = plural[:-1] if sold.count == 1 else plural
         lines += [
-            f"{sold.count:,} {commune} {noun} {verb} resold in {period} (new-build left out).",
-            f"Half of them sold between {sold.q25:,.0f} and {sold.q75:,.0f} € per m². For "
-            f"{surface}, that is about {thousand(sold.q25 * check.surface):,} to "
-            f"{thousand(sold.q75 * check.surface):,} €.",
-            f"The typical sale was {sold.median:,.0f} € per m², about "
-            f"{thousand(sold.median * check.surface):,} € for {surface}.",
+            t_count(
+                "check.why.count",
+                sold.count,
+                count=number(sold.count),
+                of_place=_of_place(check, sold.count),
+                period=period,
+            ),
+            t(
+                "check.why.half",
+                q25=number(sold.q25),
+                q75=number(sold.q75),
+                surface=surface,
+                low=number(thousand(sold.q25 * check.surface)),
+                high=number(thousand(sold.q75 * check.surface)),
+            ),
+            t(
+                "check.why.typical",
+                median=number(sold.median),
+                total=number(thousand(sold.median * check.surface)),
+                surface=surface,
+            ),
         ]
     asking = check.asking
     if asking.q25 is None or asking.q75 is None:
-        lines.append(f"No live listing of {commune} {plural} today, so no competition to show.")
+        lines.append(t("check.why.no_asking", of_place=_of_place(check)))
     else:
+        similar = t_count("check.similar", asking.count, count=number(asking.count))
         lines.append(
-            f"Today, {listings_word(asking.count, 'similar')} ask {asking.q25:,.0f} to "
-            f"{asking.q75:,.0f} € per m² ({thousand(asking.q25 * check.surface):,} to "
-            f"{thousand(asking.q75 * check.surface):,} €): they are your competition."
+            t_count(
+                "check.why.asking",
+                asking.count,
+                listings=similar,
+                q25=number(asking.q25),
+                q75=number(asking.q75),
+                low=number(thousand(asking.q25 * check.surface)),
+                high=number(thousand(asking.q75 * check.surface)),
+            )
         )
     lines.append(
-        f"Not in the data: {NOT_IN_DATA} within {commune}. A property can sit outside the "
-        "range for good reasons."
+        t("check.why.not_in_data", not_in_data=t("check.not_in_data"), within=within(commune))
     )
     return lines

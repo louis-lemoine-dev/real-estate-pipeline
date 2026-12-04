@@ -227,33 +227,17 @@ def test_footer_in_french():
     assert "aucune enregistrée pour l&#x27;instant" in empty
 
 
-def test_a_page_not_yet_translated_shows_in_english_with_a_note_in_french(
-    monkeypatch: pytest.MonkeyPatch,
-):
-    # Until 4.2.9c, Check a price is English only: in French it runs wholly in English
-    # (no half-translated mix), the menu and the footer stay French, and a note says so.
+def test_every_page_runs_in_the_chosen_language(monkeypatch: pytest.MonkeyPatch):
+    # Since 4.2.9c every page is written in both languages: Check a price opens in French
+    # with French choices, and no page shows a "not translated" note any more.
     _fake_check_price_readers(monkeypatch)
     app = AppTest.from_file(APP, default_timeout=TIMEOUT_SECONDS)
     app.query_params["lang"] = "fr"
     app.run()
-    with i18n.use("fr"):  # the runner words page 1's French choices in the test's thread
+    with i18n.use("fr"):  # the runner words the French choices in the test's thread
         app.switch_page("app_pages/check_price.py").run()
     assert not app.exception
-    assert app.title[0].value == "Check a price"
-    assert app.selectbox(key="check_segment").options == ["Apartment", "House"]
-    assert [caption.value for caption in app.sidebar.caption] == [
-        "Cette page n'est pas encore traduite : elle s'affiche en anglais."
-    ]
+    assert app.title[0].value == "Évaluer un prix"
+    assert app.selectbox(key="check_segment").options == ["Appartement", "Maison"]
+    assert not app.sidebar.caption
     assert any("données jusqu&#x27;au 31 déc. 2025" in block for block in _html(app.sidebar))
-
-
-def test_no_note_on_a_translated_page_or_in_english(monkeypatch: pytest.MonkeyPatch):
-    notes = set(i18n.TEXTS["frame.not_translated"])  # the note in either language
-    _fake_check_price_readers(monkeypatch)
-    app = run_app()
-    app.switch_page("app_pages/check_price.py").run()
-    assert not notes & {caption.value for caption in app.sidebar.caption}
-    french = AppTest.from_file(APP, default_timeout=TIMEOUT_SECONDS)
-    french.query_params["lang"] = "fr"
-    french.run()  # page 1, translated; it stops early here (no database), but runs in French
-    assert not notes & {caption.value for caption in french.sidebar.caption}
