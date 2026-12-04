@@ -576,7 +576,7 @@ def test_page_in_french_translates_title_cards_and_note(fake_data):
             TERRACOTTA,
             "35 annonces · 20 nov. 2026",
         ),
-        "Décalage entre les deux": ("≈ 11 mois", None, "Les ventes s&#x27;arrêtent en déc. 2025"),
+        "Décalage entre les deux": ("≈ 11 mois", None, "Ventes jusqu&#x27;à déc. 2025"),
     }
     assert [w.value for w in app.main.warning] == [
         "**«\u00a0En ligne\u00a0» ne veut pas dire «\u00a0encore à vendre\u00a0».** Les prix "

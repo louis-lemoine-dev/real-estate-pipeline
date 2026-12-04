@@ -520,7 +520,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "compare.card.sold": ("Sold median per m²", "Prix de vente médian au m²"),
     "compare.card.asking": ("Asking median per m²", "Prix affiché médian au m²"),
     "compare.card.time": ("Time between the two", "Décalage entre les deux"),
-    "compare.card.time.sub": ("Sold data ends {month}", "Les ventes s'arrêtent en {month}"),
+    "compare.card.time.sub": ("Sold data ends {month}", "Ventes jusqu'à {month}"),
     "compare.no_listings_yet": ("No listings yet", "Pas encore d'annonce"),
     "compare.no_gap": (
         "No asking prices for {place} yet, so there is no gap to show.",
