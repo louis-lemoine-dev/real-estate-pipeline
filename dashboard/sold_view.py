@@ -183,10 +183,10 @@ def trend_chart(trend: pd.DataFrame, period: str) -> alt.LayerChart | alt.FacetC
     tooltip = [
         alt.Tooltip("label:N", title=t("sold.tip.period")),
         alt.Tooltip("median_price_per_m2:Q", title=t("common.median_per_m2"), format=",.0f"),
-        alt.Tooltip("q25_price_per_m2:Q", title=t("sold.tip.q25"), format=",.0f"),
-        alt.Tooltip("q75_price_per_m2:Q", title=t("sold.tip.q75"), format=",.0f"),
-        alt.Tooltip("sale_count:Q", title=t("sold.tip.sales"), format=",.0f"),
-        alt.Tooltip("note:N", title=t("sold.tip.note")),
+        alt.Tooltip("q25_price_per_m2:Q", title=t("common.q25"), format=",.0f"),
+        alt.Tooltip("q75_price_per_m2:Q", title=t("common.q75"), format=",.0f"),
+        alt.Tooltip("sale_count:Q", title=t("common.sales"), format=",.0f"),
+        alt.Tooltip("note:N", title=t("common.note")),
     ]
     base = alt.Chart(data).encode(x=x)
     band = base.mark_area(color=NAVY, opacity=0.10).encode(

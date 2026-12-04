@@ -7,6 +7,7 @@ built through the real analysis functions, so no test touches a database.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date
@@ -16,6 +17,7 @@ from typing import Any
 
 import asking_view as view
 import data_access
+import i18n
 import pandas as pd
 import pytest
 import streamlit as st
@@ -516,3 +518,178 @@ def test_the_readers_pass_the_filters_to_the_analysis_functions(monkeypatch: pyt
         ("stats", "engine", {"rooms": (3, 5), "dpe": ("C",)}),
         ("history", "engine", LE_REVEST, "house", {"rooms": (2,), "dpe": ("A", "B")}),
     ]
+
+
+# --- In French (task 4.2.9b) ---------------------------------------------------------
+
+NNBSP = "\u202f"  # narrow no-break space: French thousands separator
+NBSP = "\u00a0"
+# Words that would give away an untranslated English text on the French page.
+ENGLISH_GIVEAWAYS = re.compile(
+    r"\b(listings?|Listings?|live|Live|[Aa]sking|[Mm]edian|sample size|Collecting|"
+    r"apartments|houses|Rooms|Filtered|drops?|Price|counted|surface,|month|One point)\b"
+)
+
+
+def run_page_in_french() -> AppTest:
+    app = AppTest.from_file(APP, default_timeout=30)
+    app.query_params["lang"] = "fr"
+    app.run()
+    # The test runner words the choices in the test's own thread, so the test speaks
+    # French while it opens the page and picks (in the app, the page's thread does).
+    with i18n.use("fr"):
+        app.switch_page(PAGE).run()
+    return app
+
+
+def _visible_text(app: AppTest) -> str:
+    """What a visitor reads in the main area: tags stripped, stylesheets left out."""
+    blocks = [item.value for item in app.main.title] + [i.value for i in app.main.subheader]
+    blocks += [item.value for item in app.main.caption] + [w.value for w in app.main.warning]
+    blocks += [text for text in _markdown(app) if not text.lstrip().startswith("<style")]
+    return re.sub(r"<[^>]+>", " ", " ".join(blocks))
+
+
+def test_page_in_french_translates_title_cards_and_captions(fake_data):
+    app = run_page_in_french()
+
+    assert not app.exception
+    assert app.title[0].value == "Prix affichés · Toulon"
+    caption = _captions(app)[0]
+    assert "annonces en ligne, au 20 nov. 2026. Des prix affichés, pas des prix" in caption
+    assert any("disparaître de la vue sans avoir été vendue" in w.value for w in app.main.warning)
+    texts = _markdown(app)
+    assert any(f"2{NNBSP}380{NBSP}€" in text and TERRACOTTA in text for text in texts)
+    assert any(">médiane au m²</span>" in text for text in texts)
+    assert any(">40 en ligne</span>" in text for text in texts)
+    assert any("Pas encore d&#x27;annonce en ligne pour les maisons à Toulon." in t for t in texts)
+    assert any(">Collecte depuis nov. 2026</span>" in text for text in texts)
+    assert any(
+        "Un seul point pour l'instant : 40 appartements en ligne à Toulon." in t for t in texts
+    )
+    assert any("<span>Correct</span>" in text for text in texts)
+    assert any(text.startswith("Aucune baisse de prix enregistrée") for text in texts)
+    assert any("3 annonces en ligne d'autres types" in text for text in texts)
+    subheaders = [item.value for item in app.main.subheader]
+    assert subheaders == ["Baisses de prix", "Ce qui n'est pas compté"]
+    assert ENGLISH_GIVEAWAYS.findall(_visible_text(app)) == []
+
+
+def test_sidebar_labels_and_choices_in_french(fake_data):
+    app = run_page_in_french()
+
+    assert app.selectbox(key="asking_commune").label == "Commune"
+    assert app.button_group(key="asking_segment").label == "Type de bien (graphiques mensuels)"
+    assert app.button_group(key="asking_rooms").label == "Pièces"
+    assert app.button_group(key="asking_dpe").label == "Classe énergie (DPE)"
+    area = app.selectbox(key="asking_area")
+    assert (area.label, area.value) == ("Quartier de Toulon", "Pas encore disponible")
+
+
+def test_filters_low_sample_and_left_out_listings_in_french(fake_data):
+    app = run_page_in_french()
+    with i18n.use("fr"):
+        app.selectbox(key="asking_commune").set_value(LE_REVEST)
+        app.button_group(key="asking_rooms").set_value([5, 3])
+        app.button_group(key="asking_dpe").set_value(["D", "C"])
+        app.run()
+
+    assert not app.exception
+    assert app.title[0].value == "Prix affichés · Le Revest-les-Eaux"
+    # The stored values stay codes, so the readers get the same arguments in French.
+    assert fake_data["stats"][-1] == ((3, 5), ("C", "D"))
+    assert any("Filtres : Pièces T3, T5+ · DPE C, D." in c for c in _captions(app))
+    texts = _markdown(app)
+    assert any("Filtres pièces ou DPE : 2 annonces hors sélection" in text for text in texts)
+    assert any(
+        f'color:{AMBER}">Faible</span>' in text and "échantillon, 1 annonce" in text
+        for text in texts
+    )
+    assert any(
+        "Pas encore d&#x27;annonce en ligne pour les appartements au Revest-les-Eaux." in t
+        for t in texts
+    )
+
+
+def test_french_grammar_of_the_page_2_sentences():
+    stats = _stats(SAMPLE, unmatched=1, filtered_out=5)
+    shown = [card for card in [view.segment_figures(stats, TOULON, "apartment")] if card]
+    listings = _listings({}, {}, {})
+    events = pd.DataFrame({"listing_id": ["L1", "L1", "L2"], "delta_eur": [-5000, -2000, -1000]})
+    some = view.segment_figures(_stats(listings, events), TOULON, "apartment")
+    one = view.segment_figures(
+        _stats(_listings({}), pd.DataFrame({"listing_id": ["L1"], "delta_eur": [-5000]})),
+        TOULON,
+        "apartment",
+    )
+    assert some is not None and one is not None
+    with i18n.use("fr"):
+        assert view.live_listings_word(1) == "1 annonce en ligne"
+        assert view.live_listings_word(3) == "3 annonces en ligne"
+        assert view.listings_word(0) == "0 annonce"  # French: singular for 0
+        assert view.not_counted_lines(stats, shown) == [
+            "1 annonce en ligne d'autres types (immeubles, parkings) ou hors des douze "
+            "communes : dans le décompte, sans prix.",
+            "1 annonce ci-dessus sans surface, donc sans prix au m².",
+            "Filtres pièces ou DPE : 5 annonces hors sélection (autre valeur, ou non renseignée).",
+            "Annonces marquées comme disparues (absentes de deux passages) : écartées, "
+            "jamais présentées comme vendues.",
+        ]
+        assert (
+            view.price_drop_text([some]) == "2 annonces ont baissé leur prix (3 baisses au total)."
+        )
+        assert view.price_drop_text([one]) == "1 annonce a baissé son prix (1 baisse au total)."
+        assert view.filter_summary((3,), ("C",)) == "Pièces T3 · DPE C"
+    # And in English, the verb follows the number too.
+    assert view.live_listings_word(1) == "1 live listing"
+    assert view.price_drop_text([one]) == "1 listing has lowered its price (1 drop in all)."
+
+
+def test_month_captions_and_badge_in_french():
+    one_month = _history(SAMPLE.loc[SAMPLE["location"] == "Toulon (83)"])
+    two_months = pd.concat(
+        [one_month, one_month.assign(month_start=pd.Timestamp("2026-12-01"))], ignore_index=True
+    )
+    with i18n.use("fr"):
+        assert view.collecting_badge(one_month) == "Collecte depuis nov. 2026"
+        assert view.count_caption(two_months, "appartements", "Le Pradet") == (
+            "40 appartements en ligne au Pradet en déc. 2026. Une annonce compte dans chaque "
+            "mois où elle a été vue."
+        )
+        assert view.median_caption(one_month, "appartements").startswith(
+            "Appartements. Montre si les prix affichés montent ou baissent"
+        )
+
+
+def test_month_charts_in_french_carry_the_french_chart_locale():
+    history = _history(SAMPLE)
+    with i18n.use("fr"):
+        median = view.median_month_chart(history).to_dict()
+        count = view.listings_count_chart(history).to_dict()
+    for spec in (median, count):
+        assert spec["config"]["locale"]["number"]["thousands"] == NNBSP
+    median_tips = [tip["title"] for tip in median["layer"][0]["encoding"]["tooltip"]]
+    assert median_tips == [
+        "Mois",
+        "Médiane €/m²",
+        "25e centile",
+        "75e centile",
+        "Annonces avec surface",
+        "Note",
+    ]
+    count_tips = [tip["title"] for tip in count["layer"][1]["encoding"]["tooltip"]]
+    assert count_tips == ["Mois", "Annonces vues", "Avec surface"]
+
+
+def test_range_bar_in_french_writes_french_numbers():
+    figures = view.segment_figures(_stats(SAMPLE), TOULON, "apartment")
+    assert figures is not None
+    scale = view.card_scale([figures])
+    assert scale is not None
+    with i18n.use("fr"):
+        svg = view.range_svg(figures, scale, "appartements")
+    assert (
+        f"Fourchette courante des prix affichés pour les appartements : de 2{NNBSP}190 à "
+        f"2{NNBSP}570 euros le mètre carré, médiane 2{NNBSP}380" in svg
+    )
+    assert f">2{NNBSP}190</text>" in svg

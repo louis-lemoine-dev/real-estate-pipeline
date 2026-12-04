@@ -21,13 +21,13 @@ latest = data_access.read_or_stop(data_access.latest_sale)
 # --- Filters (sidebar) -----------------------------------------------------------
 with st.sidebar:
     commune = st.selectbox(
-        t("sold.commune"),
+        t("common.commune"),
         view.commune_options(),
         format_func=COMMUNE_NAMES.__getitem__,
         key="sold_commune",
     )
     segment = st.selectbox(
-        t("sold.type"),
+        t("common.type"),
         list(SEGMENTS),
         format_func=segment_label,
         key="sold_segment",

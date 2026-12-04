@@ -15,22 +15,37 @@ from html import escape
 import altair as alt
 import pandas as pd
 from asking_view import listings_word
-from formatting import percent, short_date, window_period
-from i18n import segment_label
+from formatting import (
+    chart_locale,
+    long_month_year,
+    month_year,
+    number,
+    percent,
+    short_date,
+    window_period,
+)
+from i18n import count_noun, place, segment_label, t, t_count
 from theme import GREY_BAR, MUTED, NAVY, TERRACOTTA
 from ui import AXIS_STYLE, BEIGE, GRID, WHITE, gap_pill_html
 
 from real_estate_pipeline.analysis.comparison import AskingVsSold
 from real_estate_pipeline.analysis.market import _window_start
 
-BANNER_TITLE = '"Live" does not mean "still for sale".'
-BANNER_TEXT = "Asking prices come from the listings we can still see; some may already be gone."
-SUBTITLE = (
-    "Typical asking price next to the typical sold price, per m², for the same commune and type."
-)
-NOTE_TITLE = "What this gap is, and what it is not"
-NO_DATA = "No data"
-DVF_DELAY = "DVF is published with a delay of several months"
+
+def banner_title() -> str:
+    return t("compare.banner.title")
+
+
+def banner_text() -> str:
+    return t("compare.banner.text")
+
+
+def subtitle() -> str:
+    return t("compare.subtitle")
+
+
+def note_title() -> str:
+    return t("compare.note.title")
 
 
 # --- Cards ---------------------------------------------------------------------------
@@ -45,18 +60,18 @@ def months_label(months: int | None) -> str:
     """ "≈ 11 months": approximate, since both data sets cover a stretch of time."""
     if months is None:
         return "—"
-    return "≈ 1 month" if months == 1 else f"≈ {months} months"
+    return f"≈ {count_noun(months, 'month', number(months))}"
 
 
 def sales_word(count: int) -> str:
-    return "1 sale" if count == 1 else f"{count:,} sales"
+    """ "1 sale", "2,582 sales" / "2 582 ventes"."""
+    return count_noun(count, "sale", number(count))
 
 
 def window_label(months: int, latest_sale: date) -> str:
     """The window select's option: "Last 12 months (2025)", "Last 24 months (2024 – 2025)"."""
-    return (
-        f"Last {months} months ({window_period(_window_start(latest_sale, months), latest_sale)})"
-    )
+    period = window_period(_window_start(latest_sale, months), latest_sale)
+    return t("compare.window.option", months=months, period=period)
 
 
 def sold_sub(pair: AskingVsSold, start: date, end: date) -> str:
@@ -67,28 +82,27 @@ def sold_sub(pair: AskingVsSold, start: date, end: date) -> str:
 def asking_sub(pair: AskingVsSold, as_of: date | None) -> str:
     """ "102 listings · 20 Nov 2026": the listings with a surface, so the median's sample."""
     if pair.asking_live == 0 or as_of is None:
-        return "No listings yet"
+        return t("compare.no_listings_yet")
     return f"{listings_word(pair.asking_count)} · {short_date(as_of)}"
 
 
 def low_sample_text(pair: AskingVsSold) -> str:
     """ "Low sample (27 sales, 1 listing)": both counts, so the thin side shows."""
-    return f"Low sample ({sales_word(pair.sold_count)}, {listings_word(pair.asking_count)})"
+    return t(
+        "compare.low_sample",
+        sales=sales_word(pair.sold_count),
+        listings=listings_word(pair.asking_count),
+    )
 
 
 def note_text(sold_end: date, as_of: date | None) -> str:
     """The prose of the beige panel, with the real dates of both data sets (markdown)."""
     dates = (
-        f" (sold data ends on {short_date(sold_end)}, the listings are from {short_date(as_of)})"
+        t("compare.note.dates", sold_end=short_date(sold_end), as_of=short_date(as_of))
         if as_of is not None
         else ""
     )
-    return (
-        "It is the difference between the typical asking price and the typical sold price. "
-        "It is **not a negotiation margin**: we cannot match a listing to its sale (the sold "
-        "data has no address, and a listing that disappears is not known to be sold). It "
-        f"also contains price movement over time{dates} and a different mix of properties."
-    )
+    return t("compare.note.text", dates=dates)
 
 
 # --- Per-type rows: a dot plot on one shared axis ---------------------------------------
@@ -147,7 +161,7 @@ def shared_scale(pairs: list[AskingVsSold]) -> Scale | None:
 
 
 def _number(value: float) -> str:
-    return f"{value:,.0f}"
+    return number(value)
 
 
 def _gridlines(scale: Scale, height: int) -> str:
@@ -194,9 +208,10 @@ def _position(scale: Scale, value: float | None) -> float | None:
 
 
 def _describe(side: str, value: float | None) -> str:
+    """ "sold median 2,692" / "médiane vendue 2 692", or "no sold median"."""
     if value is None or pd.isna(value):
-        return f"no {side} median"
-    return f"{side} median {_number(value)}"
+        return t(f"compare.dot.no_{side}")
+    return t(f"compare.dot.{side}", value=_number(value))
 
 
 def dot_svg(pair: AskingVsSold, scale: Scale, place: str) -> str:
@@ -216,9 +231,11 @@ def dot_svg(pair: AskingVsSold, scale: Scale, place: str) -> str:
             f'<rect x="{asking_x - 7.5:.1f}" y="{_MID - 7.5}" width="15" height="15" rx="2" '
             f'fill="{TERRACOTTA}"/>'
         )
-    label = (
-        f"{place}: {_describe('sold', pair.sold_median)}, "
-        f"{_describe('asking', pair.asking_median)} euros per square metre"
+    label = t(
+        "compare.dot.label",
+        place=place,
+        sold=_describe("sold", pair.sold_median),
+        asking=_describe("asking", pair.asking_median),
     )
     return (
         f'<svg viewBox="0 0 {_WIDTH} {_ROW_HEIGHT}" role="img" aria-label="{escape(label)}" '
@@ -229,18 +246,24 @@ def dot_svg(pair: AskingVsSold, scale: Scale, place: str) -> str:
 
 def counts_text(pair: AskingVsSold) -> str:
     """ "2,582 sales · 102 listings", with "low sample" when either side is thin."""
-    listings = "no listings" if pair.asking_live == 0 else listings_word(pair.asking_count)
+    listings = (
+        t("compare.no_listings") if pair.asking_live == 0 else listings_word(pair.asking_count)
+    )
     text = f"{sales_word(pair.sold_count)} · {listings}"
-    return f"{text} · low sample" if pair.low_sample and pair.gap_pct is not None else text
+    low = pair.low_sample and pair.gap_pct is not None
+    return text + t("compare.counts.low") if low else text
 
 
-LEGEND_HTML = (
-    f'<div style="display:flex;gap:18px;font-size:13px;color:{MUTED};flex-wrap:wrap">'
-    f'<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" '
-    f'fill="{NAVY}"/></svg> Sold (DVF)</span>'
-    f'<span><svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" '
-    f'height="10" rx="2" fill="{TERRACOTTA}"/></svg> Asking (listings)</span></div>'
-)
+def legend_html() -> str:
+    """Navy circle = sold, terracotta square = asking."""
+    return (
+        f'<div style="display:flex;gap:18px;font-size:13px;color:{MUTED};flex-wrap:wrap">'
+        f'<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" '
+        f'fill="{NAVY}"/></svg> {escape(t("compare.legend.sold"))}</span>'
+        f'<span><svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" '
+        f'height="10" rx="2" fill="{TERRACOTTA}"/></svg> '
+        f"{escape(t('compare.legend.asking'))}</span></div>"
+    )
 
 
 def type_panel_html(pairs: list[AskingVsSold], commune_name: str) -> str:
@@ -248,18 +271,16 @@ def type_panel_html(pairs: list[AskingVsSold], commune_name: str) -> str:
     header = (
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;'
         'flex-wrap:wrap;margin-bottom:14px"><div style="font-size:17px;font-weight:600">'
-        f"Median price per m², sold and asking</div>{LEGEND_HTML}</div>"
+        f"{escape(t('compare.types.title'))}</div>{legend_html()}</div>"
     )
     scale = shared_scale(pairs)
     if scale is None:
-        return (
-            header
-            + f'<div class="tm-muted">No sold or asking median for {escape(commune_name)} '
-            + "yet.</div>"
-        )
+        empty = t("compare.types.empty", commune=commune_name)
+        return header + f'<div class="tm-muted">{escape(empty)}</div>'
     cells = [
         "<span></span>",
-        f'<span style="font-size:12px;font-weight:600;color:{MUTED}">Asking above sold</span>',
+        f'<span style="font-size:12px;font-weight:600;color:{MUTED}">'
+        f"{escape(t('compare.card.gap'))}</span>",
         axis_svg(scale),
     ]
     for pair in pairs:
@@ -267,13 +288,13 @@ def type_panel_html(pairs: list[AskingVsSold], commune_name: str) -> str:
         pill = (
             gap_pill_html(gap_label(pair))
             if pair.gap_pct is not None
-            else gap_pill_html(NO_DATA, muted=True)
+            else gap_pill_html(t("compare.no_data"), muted=True)
         )
         cells += [
             f'<div><div style="font-weight:600">{name}</div>'
             f'<div class="tm-muted">{escape(counts_text(pair))}</div></div>',
             f"<span>{pill}</span>",
-            dot_svg(pair, scale, f"{commune_name} {name.lower()}s"),
+            dot_svg(pair, scale, place(commune_name, pair.segment)),
         ]
     grid = (
         '<div style="display:grid;grid-template-columns:150px 130px minmax(0,1fr);'
@@ -319,11 +340,9 @@ def delay_zone(months: pd.DataFrame) -> tuple[pd.Timestamp, pd.Timestamp] | None
 
 def delay_text(start: pd.Timestamp) -> str:
     """ "No sold data yet for 2026", or "… from Mar 2026" when the gap starts mid-year."""
-    return (
-        f"No sold data yet for {start.year}"
-        if start.month == 1
-        else f"No sold data yet from {start:%b %Y}"
-    )
+    if start.month == 1:
+        return t("compare.delay.year", year=start.year)
+    return t("compare.delay.month", month=month_year(start))
 
 
 def has_any_month(months: pd.DataFrame) -> bool:
@@ -342,18 +361,12 @@ def monthly_caption(months: pd.DataFrame) -> str:
     """The text under the monthly chart: how many months have a gap, or when the first will."""
     both = months_with_both(months)
     if both:
-        return (
-            f"The monthly gap appears for months that have both a sold and an asking figure: "
-            f"{both} {'month does' if both == 1 else 'months do'} so far."
-        )
+        return t_count("compare.months.both", both, count=both)
     asking = months.loc[months["asking_median"].notna(), "month_start"]
     first = (
-        f": the first should come when DVF covers {asking.min():%B %Y}" if not asking.empty else ""
+        t("compare.months.first", month=long_month_year(asking.min())) if not asking.empty else ""
     )
-    return (
-        "The monthly gap appears for months that have both a sold and an asking figure. "
-        f"None does yet{first}."
-    )
+    return t("compare.months.none", first=first)
 
 
 _PLOT_HEIGHT = 260
@@ -389,7 +402,7 @@ def monthly_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
     """Sold months as a navy line with circles, asking months as terracotta squares with
     their value, and DVF's delay shaded in beige with a short explanation inside."""
     data = months.copy()
-    data["label"] = [f"{start:%b %Y}" for start in data["month_start"]]
+    data["label"] = [month_year(start) for start in data["month_start"]]
     axis = _x_axis(month_ticks(months))
 
     def _x(field: str) -> alt.X:
@@ -419,7 +432,7 @@ def monthly_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
     zone_detail = (
         alt.Chart(zone_frame)
         .mark_text(fontSize=12, color=MUTED, dy=9)
-        .encode(x=_x("mid"), y=alt.value(_PLOT_HEIGHT / 2), text=alt.value(DVF_DELAY))
+        .encode(x=_x("mid"), y=alt.value(_PLOT_HEIGHT / 2), text=alt.value(t("compare.delay.why")))
     )
 
     sold_data = data.loc[data["sold_median"].notna()].rename(columns={"sold_median": "median"})
@@ -427,14 +440,14 @@ def monthly_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
         columns={"asking_median": "median"}
     )
     sold_tooltip = [
-        alt.Tooltip("label:N", title="Month"),
-        alt.Tooltip("median:Q", title="Sold median €/m²", format=",.0f"),
-        alt.Tooltip("sold_count:Q", title="Sales"),
+        alt.Tooltip("label:N", title=t("common.month")),
+        alt.Tooltip("median:Q", title=t("compare.tip.sold"), format=",.0f"),
+        alt.Tooltip("sold_count:Q", title=t("common.sales"), format=",.0f"),
     ]
     asking_tooltip = [
-        alt.Tooltip("label:N", title="Month"),
-        alt.Tooltip("median:Q", title="Asking median €/m²", format=",.0f"),
-        alt.Tooltip("asking_count:Q", title="Listings with a surface"),
+        alt.Tooltip("label:N", title=t("common.month")),
+        alt.Tooltip("median:Q", title=t("compare.tip.asking"), format=",.0f"),
+        alt.Tooltip("asking_count:Q", title=t("common.listings_with_surface"), format=",.0f"),
     ]
     sold_base = alt.Chart(sold_data).encode(x=x, y=y)
     sold_line = sold_base.mark_line(color=NAVY, strokeWidth=2.5)
@@ -455,6 +468,6 @@ def monthly_chart(months: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
         .properties(height=_PLOT_HEIGHT)
         # The axis labels count inside the chart's width, so none is clipped.
         .properties(autosize=alt.AutoSizeParams(type="fit-x", contains="padding"))
-        .configure(background=WHITE)
+        .configure(background=WHITE, locale=chart_locale())
         .configure_view(stroke=None)
     )
