@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any
 
 import data_access
+import formatting as fmt
+import i18n
 import pandas as pd
 import pytest
 import sold_view as view
@@ -100,15 +102,15 @@ def test_commune_options_put_toulon_first_then_the_others_by_name():
 
 
 def test_euros_formats_with_a_thousands_separator_and_no_decimals():
-    assert view.euros(2691.6084) == "2,692 €"
-    assert view.euros(None) == "—"
-    assert view.euros(float("nan")) == "—"
+    assert fmt.euros(2691.6084) == "2,692 €"
+    assert fmt.euros(None) == "—"
+    assert fmt.euros(float("nan")) == "—"
 
 
 def test_euro_range_uses_one_euro_sign_so_it_fits_in_a_card():
-    assert view.euro_range(2123.2778, 3414.6046) == "2,123 – 3,415 €"
-    assert view.euro_range(None, 3414.6) == "—"
-    assert view.euro_range(2123.3, float("nan")) == "—"
+    assert fmt.euro_range(2123.2778, 3414.6046) == "2,123 – 3,415 €"
+    assert fmt.euro_range(None, 3414.6) == "—"
+    assert fmt.euro_range(2123.3, float("nan")) == "—"
 
 
 def test_key_figures_end_on_the_last_chosen_year_unless_the_data_ends_earlier():
@@ -145,9 +147,9 @@ def test_year_change_needs_two_years():
 
 
 def test_percent_shows_the_sign_and_one_decimal():
-    assert view.percent(3.18) == "+3.2 %"
-    assert view.percent(-0.04) == "-0.0 %"
-    assert view.percent(None) == "—"
+    assert fmt.percent(3.18) == "+3.2 %"
+    assert fmt.percent(-0.04) == "-0.0 %"
+    assert fmt.percent(None) == "—"
 
 
 def test_period_label_for_years_and_quarters():
@@ -173,8 +175,8 @@ def test_quarterly_sales_table_scrolls():
 
 
 def test_card_sub_lines():
-    assert view.window_dates(date(2025, 1, 1), LATEST) == "1 Jan – 31 Dec 2025"
-    assert view.window_dates(date(2024, 7, 1), date(2025, 6, 30)) == "1 Jul 2024 – 30 Jun 2025"
+    assert fmt.window_dates(date(2025, 1, 1), LATEST) == "1 Jan – 31 Dec 2025"
+    assert fmt.window_dates(date(2024, 7, 1), date(2025, 6, 30)) == "1 Jul 2024 – 30 Jun 2025"
     assert view.sample_sub(2582, False) == "Above the 30-sale threshold"
     assert view.sample_sub(27, True) == "Below the 30-sale threshold: low sample"
     assert view.sample_sub(0, True) == "No sale in this window"
@@ -382,5 +384,115 @@ def test_page_says_so_and_stops_when_the_database_is_down(fake_data, monkeypatch
     app = run_page()
 
     assert not app.exception
-    assert data_access.DATABASE_UNREACHABLE_MESSAGE in [w.value for w in app.warning]
+    assert data_access.unreachable_message() in [w.value for w in app.warning]
     assert not _cards(app)  # nothing below the failed read is drawn
+
+
+# --- In French (task 4.2.9a) ---------------------------------------------------------
+
+NNBSP = " "
+NBSP = " "
+# Words that would give away an untranslated English text on the French page.
+ENGLISH_GIVEAWAYS = re.compile(
+    r"\b(Sold|Median|Sales|sales|Typical|Change|Low sample|threshold|apartments|houses|"
+    r"quarter|Quarter|Year|commune in navy|No sale)\b"
+)
+
+
+def run_page_in(language: str) -> AppTest:
+    app = AppTest.from_file(APP, default_timeout=30)
+    app.query_params["lang"] = language
+    return app.run()
+
+
+def _page_texts(app: AppTest) -> list[str]:
+    """Everything the main area shows as text: titles, headings, markdown, captions."""
+    return (
+        [item.value for item in app.main.title]
+        + [item.value for item in app.main.subheader]
+        + [item.value for item in app.main.markdown]
+    )
+
+
+def test_page_in_french_translates_title_cards_and_numbers(fake_data):
+    app = run_page_in("fr")
+
+    assert not app.exception
+    assert app.title[0].value == "Prix de vente · appartements à Toulon"
+    assert _cards(app) == {
+        "Prix médian au m²": (f"2{NNBSP}692{NBSP}€", "1er janv. – 31 déc. 2025"),
+        "Fourchette courante (25e–75e)": (
+            f"2{NNBSP}123 – 3{NNBSP}415{NBSP}€",
+            "La moitié des ventes s&#x27;y trouve",
+        ),
+        "Ventes derrière ces chiffres": (f"2{NNBSP}582", "Au-dessus du seuil de 30 ventes"),
+        "Évolution vs 2024": (f"+3,2{NBSP}%", f"2{NNBSP}609 → 2{NNBSP}692{NBSP}€"),
+    }
+    texts = _page_texts(app)
+    assert "Prix médian au m², par année" in texts
+    assert "Ventes par année" in texts
+    leftovers = [text for text in texts if ENGLISH_GIVEAWAYS.search(text)]
+    assert leftovers == []
+
+
+def test_sidebar_labels_and_choices_in_french(fake_data):
+    app = run_page_in("fr")
+
+    assert app.selectbox(key="sold_segment").label == "Type de bien"
+    assert app.selectbox(key="sold_segment").options == ["Appartement", "Maison"]
+    assert app.selectbox(key="sold_period").options == ["Année", "Trimestre"]
+    assert app.selectbox(key="sold_window").options[0] == "Les 12 derniers mois de la période"
+    # The stored values stay codes, so the readers get the same arguments in French.
+    # The test runner words the choices in the test's own thread, so the test speaks
+    # French too while it picks one (in the app, only the page's thread does that).
+    with i18n.use("fr"):
+        app.selectbox(key="sold_segment").set_value("house").run()
+    assert app.title[0].value == "Prix de vente · maisons à Toulon"
+    assert fake_data["comparables"][-1] == (TOULON, "house", 12, LATEST)
+
+
+def test_low_sample_and_quarters_in_french(fake_data):
+    app = run_page_in("fr")
+    with i18n.use("fr"):
+        app.selectbox(key="sold_commune").set_value(SAINT_MANDRIER)
+        app.selectbox(key="sold_period").set_value("quarter").run()
+
+    assert not app.exception
+    assert app.title[0].value == "Prix de vente · appartements à Saint-Mandrier-sur-Mer"
+    badges = [item.value for item in app.markdown if "Échantillon faible (27 ventes)" in item.value]
+    assert badges
+    texts = _page_texts(app)
+    assert "Prix médian au m², par trimestre" in texts
+    assert any("T2 2025" in text for text in texts)  # quarters are "T", not "Q"
+
+
+def test_trend_chart_in_french_carries_the_french_chart_locale(fake_data):
+    with i18n.use("fr"):
+        spec = view.trend_chart(_trend((date(2024, 5, 1), 2900.0)), "year").to_dict()
+    assert spec["config"]["locale"]["number"]["decimal"] == ","
+    tooltip_titles = [tip["title"] for tip in spec["layer"][2]["encoding"]["tooltip"]]
+    assert tooltip_titles == [
+        "Période",
+        "Médiane €/m²",
+        "25e centile",
+        "75e centile",
+        "Ventes",
+        "Note",
+    ]
+
+
+def test_page_says_so_in_french_when_the_database_is_down(fake_data, monkeypatch):
+    def failing(*args: Any) -> ComparableStats:
+        raise OperationalError("SELECT 1", None, Exception("connection refused"))
+
+    monkeypatch.setattr(data_access, "sold_comparables", failing)
+    app = run_page_in("fr")
+    assert not app.exception
+    assert app.main.warning[0].value.startswith("La base de données est inaccessible")
+
+
+def test_commune_value_column_grows_for_a_longer_french_tag():
+    # 120px holds "Low sample"; "Échantillon faible" is longer, so the column may grow
+    # rather than push the warning icon out of the tag.
+    html = view.communes_html(_comparison(**{TOULON: (2692.0, 2582)}), TOULON)
+    assert "grid-template-columns:200px minmax(0,1fr) minmax(120px,max-content)" in html

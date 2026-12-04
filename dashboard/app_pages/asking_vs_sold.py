@@ -10,6 +10,8 @@ import data_access
 import sold_view
 import streamlit as st
 import ui
+from formatting import euros
+from i18n import SEGMENTS, segment_label, segment_plural
 from theme import NAVY, TERRACOTTA
 
 from real_estate_pipeline.analysis.comparison import (
@@ -31,8 +33,8 @@ with st.sidebar:
     )
     segment = st.selectbox(
         "Property type",
-        list(sold_view.SEGMENT_LABELS),
-        format_func=sold_view.SEGMENT_LABELS.__getitem__,
+        list(SEGMENTS),
+        format_func=segment_label,
         key="cmp_segment",
     )
     window = st.selectbox(
@@ -44,12 +46,12 @@ with st.sidebar:
     )
 
 commune_name = COMMUNE_NAMES[commune]
-plural = sold_view.SEGMENT_PLURALS[segment]
+plural = segment_plural(segment)
 
 asking = data_access.read_or_stop(data_access.asking_stats, (), ())
 sold = {
     name: data_access.read_or_stop(data_access.sold_comparables, commune, name, window, latest)
-    for name in sold_view.SEGMENT_LABELS
+    for name in SEGMENTS
 }
 pairs = {name: asking_vs_sold(stats, asking) for name, stats in sold.items()}
 pair = pairs[segment]
@@ -69,7 +71,7 @@ with cards[1]:
     ui.html(
         ui.card_html(
             "Sold median per m²",
-            sold_view.euros(pair.sold_median),
+            euros(pair.sold_median),
             view.sold_sub(pair, sold_stats.window_start, sold_stats.window_end),
             color=NAVY,
         )
@@ -78,7 +80,7 @@ with cards[2]:
     ui.html(
         ui.card_html(
             "Asking median per m²",
-            sold_view.euros(pair.asking_median),
+            euros(pair.asking_median),
             view.asking_sub(pair, asking.as_of),
             color=TERRACOTTA,
         )

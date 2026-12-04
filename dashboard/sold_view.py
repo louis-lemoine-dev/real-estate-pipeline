@@ -13,6 +13,8 @@ from html import escape
 
 import altair as alt
 import pandas as pd
+from formatting import chart_locale, euros, number, percent
+from i18n import count_noun, t
 from theme import AMBER, GREY_BAR, MUTED, NAVY
 from ui import AXIS_STYLE, WHITE
 
@@ -21,18 +23,22 @@ from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 # The stored DVF sales start on 2 Jan 2014.
 FIRST_YEAR = 2014
 
-SEGMENT_LABELS = {"apartment": "Apartment", "house": "House"}
-SEGMENT_PLURALS = {"apartment": "apartments", "house": "houses"}
-PERIOD_LABELS = {"year": "Year", "quarter": "Quarter"}
+PERIODS = ("year", "quarter")
 WINDOW_CHOICES = (6, 12, 24)
-# The key-figure window select, in the design's order and words.
-KEY_WINDOW_LABELS = {
-    12: "The last 12 months of the period",
-    6: "The last 6 months",
-    24: "The last 24 months",
-}
+# The key-figure window select, in the design's order.
+KEY_WINDOWS = (12, 6, 24)
 MIN_SAMPLE = 30  # the low-sample threshold of the analysis functions
 TOULON = "83137"
+
+
+def period_name(period: str) -> str:
+    """ "Year" / "Année", "Quarter" / "Trimestre"."""
+    return t(f"sold.period.{period}")
+
+
+def key_window_label(months: int) -> str:
+    """ "The last 12 months of the period" / "Les 12 derniers mois de la période"."""
+    return t(f"sold.window.{months}")
 
 
 def commune_options() -> list[str]:
@@ -41,22 +47,6 @@ def commune_options() -> list[str]:
         (code for code in COMMUNE_NAMES if code != TOULON), key=lambda code: COMMUNE_NAMES[code]
     )
     return [TOULON, *others]
-
-
-def euros(value: float | None) -> str:
-    """2691.6 -> "2,692 €"; no value -> "—"."""
-    return "—" if value is None or pd.isna(value) else f"{value:,.0f} €"
-
-
-def euro_range(low: float | None, high: float | None) -> str:
-    """2123.3, 3414.6 -> "2,123 – 3,415 €": one euro sign, so it fits in a card."""
-    if low is None or high is None or pd.isna(low) or pd.isna(high):
-        return "—"
-    return f"{low:,.0f} – {high:,.0f} €"
-
-
-def short_date(value: date) -> str:
-    return f"{value.day} {value:%b %Y}"
 
 
 def key_figures_end(to_year: int, latest_sale: date) -> date:
@@ -102,48 +92,32 @@ def year_change(yearly: pd.DataFrame) -> YearChange | None:
     )
 
 
-def percent(value: float | None) -> str:
-    return "—" if value is None else f"{value:+.1f} %"
-
-
-def window_period(start: date, end: date) -> str:
-    """ "2025" for a calendar year, else "Jul – Dec 2025" or "Jan 2024 – Dec 2025"."""
-    if start == date(start.year, 1, 1) and end == date(end.year, 12, 31):
-        return str(start.year) if start.year == end.year else f"{start.year} – {end.year}"
-    first = f"{start:%b}" if start.year == end.year else f"{start:%b %Y}"
-    return f"{first} – {end:%b %Y}"
-
-
-def window_dates(start: date, end: date) -> str:
-    """ "1 Jan – 31 Dec 2025", the year written once when both ends share it."""
-    first = f"{start.day} {start:%b}" if start.year == end.year else short_date(start)
-    return f"{first} – {short_date(end)}"
-
-
 def sample_sub(sale_count: int, low_sample: bool) -> str:
     """The sub-line of the sales card."""
     if sale_count == 0:
-        return "No sale in this window"
+        return t("sold.sample.none")
     if low_sample:
-        return f"Below the {MIN_SAMPLE}-sale threshold: low sample"
-    return f"Above the {MIN_SAMPLE}-sale threshold"
+        return t("sold.sample.low", threshold=MIN_SAMPLE)
+    return t("sold.sample.ok", threshold=MIN_SAMPLE)
 
 
 def change_sub(change: YearChange) -> str:
     """ "2,609 → 2,692 € · +25.1 % since 2014" (parts left out when missing)."""
     parts = []
     if change.previous_median is not None and change.last_median is not None:
-        parts.append(f"{change.previous_median:,.0f} → {change.last_median:,.0f} €")
+        parts.append(f"{number(change.previous_median)} → {euros(change.last_median)}")
     # Only when the first year is earlier than the previous one: else it repeats the change.
     if change.since_first is not None and change.first_year < change.last_year - 1:
-        parts.append(f"{percent(change.since_first)} since {change.first_year}")
+        parts.append(
+            t("sold.change.since", percent=percent(change.since_first), year=change.first_year)
+        )
     return " · ".join(parts)
 
 
 def period_label(start: pd.Timestamp, period: str) -> str:
     """2025-01-01 -> "2025" (year) or "Q1 2025" (quarter)."""
     if period == "quarter":
-        return f"Q{start.quarter} {start.year}"
+        return t("sold.quarter", quarter=start.quarter, year=start.year)
     return str(start.year)
 
 
@@ -196,7 +170,7 @@ def trend_chart(trend: pd.DataFrame, period: str) -> alt.LayerChart | alt.FacetC
     at the right end, faint gridlines, on white."""
     data = with_line_runs(trend)
     data["label"] = [period_label(start, period) for start in data["period_start"]]
-    data["note"] = ["Low sample" if low else "" for low in data["low_sample"]]
+    data["note"] = [t("common.low_sample") if low else "" for low in data["low_sample"]]
 
     x = alt.X("period_start:T", title=None, axis=_year_axis(trend, period))
     y_axis = alt.Axis(
@@ -207,12 +181,12 @@ def trend_chart(trend: pd.DataFrame, period: str) -> alt.LayerChart | alt.FacetC
     )
     y_scale = alt.Scale(zero=False)
     tooltip = [
-        alt.Tooltip("label:N", title="Period"),
-        alt.Tooltip("median_price_per_m2:Q", title="Median €/m²", format=",.0f"),
-        alt.Tooltip("q25_price_per_m2:Q", title="25th pct", format=",.0f"),
-        alt.Tooltip("q75_price_per_m2:Q", title="75th pct", format=",.0f"),
-        alt.Tooltip("sale_count:Q", title="Sales"),
-        alt.Tooltip("note:N", title="Note"),
+        alt.Tooltip("label:N", title=t("sold.tip.period")),
+        alt.Tooltip("median_price_per_m2:Q", title=t("common.median_per_m2"), format=",.0f"),
+        alt.Tooltip("q25_price_per_m2:Q", title=t("sold.tip.q25"), format=",.0f"),
+        alt.Tooltip("q75_price_per_m2:Q", title=t("sold.tip.q75"), format=",.0f"),
+        alt.Tooltip("sale_count:Q", title=t("sold.tip.sales"), format=",.0f"),
+        alt.Tooltip("note:N", title=t("sold.tip.note")),
     ]
     base = alt.Chart(data).encode(x=x)
     band = base.mark_area(color=NAVY, opacity=0.10).encode(
@@ -260,7 +234,7 @@ def trend_chart(trend: pd.DataFrame, period: str) -> alt.LayerChart | alt.FacetC
             padding={"left": 4, "right": 48, "top": 8, "bottom": 4},
             autosize=alt.AutoSizeParams(type="fit-x", contains="padding"),
         )
-        .configure(background=WHITE)
+        .configure(background=WHITE, locale=chart_locale())
         .configure_view(stroke=None)
     )
 
@@ -270,8 +244,11 @@ def trend_legend_html(trend: pd.DataFrame, commune_name: str, period: str) -> st
     # Hollow points only: a period with no sale is a gap in the line, not a point.
     shown = trend.loc[trend["sale_count"] > 0]
     low = int(shown["low_sample"].to_numpy().sum())
-    word = "year" if period == "year" else "quarter"
-    low_text = f"none for {commune_name}" if low == 0 else f"{low} {word}{'' if low == 1 else 's'}"
+    low_text = (
+        t(f"sold.legend.low.none.{period}", commune=commune_name)
+        if low == 0
+        else count_noun(low, period)
+    )
     line = (
         f'<svg width="22" height="10" aria-hidden="true"><line x1="1" x2="21" y1="5" y2="5" '
         f'stroke="{NAVY}" stroke-width="2.5"/><circle cx="11" cy="5" r="3.5" fill="{NAVY}"/></svg>'
@@ -286,9 +263,9 @@ def trend_legend_html(trend: pd.DataFrame, commune_name: str, period: str) -> st
         f'r="3.5" fill="{WHITE}" stroke="{NAVY}" stroke-width="2"/></svg>'
     )
     items = [
-        (line, "Median (sold)"),
-        (band, "Typical range"),
-        (hollow, f"Low sample (hollow): {escape(low_text)}"),
+        (line, escape(t("sold.legend.median"))),
+        (band, escape(t("sold.legend.range"))),
+        (hollow, escape(t("sold.legend.low", detail=low_text))),
     ]
     spans = "".join(
         f'<span style="display:inline-flex;align-items:center;gap:6px">{icon}{text}</span>'
@@ -306,21 +283,22 @@ def sales_table_html(trend: pd.DataFrame, period: str) -> str:
     for row in trend.iloc[::-1].to_dict("records"):
         median = row["median_price_per_m2"]
         chip = (
-            ' <span class="tm-chip">Low sample</span>'
+            f' <span class="tm-chip">{escape(t("common.low_sample"))}</span>'
             if bool(row["low_sample"]) and row["sale_count"] > 0
             else ""
         )
         rows.append(
             f"<tr><td>{period_label(row['period_start'], period)}{chip}</td>"
-            f'<td class="tm-num">{"—" if pd.isna(median) else f"{median:,.0f}"}</td>'
-            f'<td class="tm-num">{int(row["sale_count"]):,}</td></tr>'
+            f'<td class="tm-num">{"—" if pd.isna(median) else number(median)}</td>'
+            f'<td class="tm-num">{number(int(row["sale_count"]))}</td></tr>'
         )
-    head = PERIOD_LABELS[period]
+    head = escape(period_name(period))
     return (
         '<div class="tm-table-scroll">'
         '<table class="tm-table"><thead><tr>'
-        f'<th scope="col">{head}</th><th scope="col" class="tm-num">Median €/m²</th>'
-        f'<th scope="col" class="tm-num">Sales</th></tr></thead>'
+        f'<th scope="col">{head}</th><th scope="col" class="tm-num">'
+        f"{escape(t('common.median_per_m2'))}</th>"
+        f'<th scope="col" class="tm-num">{escape(t("sold.table.sales"))}</th></tr></thead>'
         f"<tbody>{''.join(rows)}</tbody></table></div>"
     )
 
@@ -329,7 +307,7 @@ def comparison_frame(comparison: pd.DataFrame) -> pd.DataFrame:
     """compare_communes' table with commune names, communes without a sale left out."""
     frame = comparison.loc[comparison["median_price_per_m2"].notna()].copy()
     frame["commune"] = frame["commune_code"].map(COMMUNE_NAMES)
-    frame["note"] = ["Low sample" if low else "" for low in frame["low_sample"]]
+    frame["note"] = [t("common.low_sample") if low else "" for low in frame["low_sample"]]
     return frame
 
 
@@ -358,9 +336,15 @@ def communes_html(comparison: pd.DataFrame, selected: str) -> str:
                 f'<div style="height:14px;width:{width};border:2px dashed {colour};'
                 'border-radius:7px;box-sizing:border-box"></div>'
             )
+            sales = int(row["sale_count"])
+            tip = t(
+                "sold.communes.bar_tip",
+                median=number(median),
+                sales=count_noun(sales, "sale", number(sales)),
+            )
             value = (
-                f'<span class="tm-chip" title="{median:,.0f} € per m², '
-                f'{int(row["sale_count"])} sales">{_WARNING_ICON}Low sample</span>'
+                f'<span class="tm-chip" title="{escape(tip)}">{_WARNING_ICON}'
+                f"{escape(t('common.low_sample'))}</span>"
             )
         else:
             bar = (
@@ -368,10 +352,11 @@ def communes_html(comparison: pd.DataFrame, selected: str) -> str:
                 'border-radius:7px"></div>'
             )
             value_style = f"font-weight:600;color:{NAVY}" if chosen else f"color:{MUTED}"
-            value = f'<span style="{value_style}">{median:,.0f} €</span>'
+            value = f'<span style="{value_style}">{euros(median)}</span>'
         cells += [f'<span style="{name_style}">{escape(row["commune"])}</span>', bar, value]
     return (
-        '<div style="display:grid;grid-template-columns:200px minmax(0,1fr) 120px;'
+        '<div style="display:grid;'
+        "grid-template-columns:200px minmax(0,1fr) minmax(120px,max-content);"
         f'gap:9px 14px;align-items:center;font-size:14px">{"".join(cells)}</div>'
     )
 

@@ -11,7 +11,9 @@ from __future__ import annotations
 from html import escape
 
 import pandas as pd
-from sold_view import SEGMENT_PLURALS, TOULON, percent, window_period
+from formatting import percent, window_period
+from i18n import segment_plural
+from sold_view import TOULON
 from theme import NAVY, TERRACOTTA
 from ui import gap_pill_html
 
@@ -86,7 +88,7 @@ def range_text(surface_min: float | None, surface_max: float | None) -> str | No
 
 def place(result: RankedListings) -> str:
     """ "Toulon apartments"."""
-    return f"{COMMUNE_NAMES[result.commune_code]} {SEGMENT_PLURALS[result.segment]}"
+    return f"{COMMUNE_NAMES[result.commune_code]} {segment_plural(result.segment)}"
 
 
 def summary_html(result: RankedListings, surface_range: str | None) -> str:
@@ -198,7 +200,7 @@ def empty_text(result: RankedListings, surface_range: str | None) -> str:
     """What the table panel says when nothing is ranked."""
     if result.live_count == 0:
         commune = COMMUNE_NAMES[result.commune_code]
-        return f"No live {SEGMENT_PLURALS[result.segment]} listed in {commune} yet."
+        return f"No live {segment_plural(result.segment)} listed in {commune} yet."
     if surface_range and result.outside_range:
         return f"No {place(result)} with a surface {surface_range}."
     return f"No {place(result)} with a surface, so none can be ranked."

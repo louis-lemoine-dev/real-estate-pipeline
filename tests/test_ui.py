@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+import i18n
 import pandas as pd
 import ui
 from theme import NAVY
@@ -29,21 +30,56 @@ def test_the_current_page_in_the_menu_sits_on_white():
 
 
 def test_each_menu_item_gets_the_design_icon_of_its_page_in_menu_order():
-    css = ui.nav_icon_css(["Asking prices", "Sold prices"])
+    asking, sold = "app_pages/asking_prices.py", "app_pages/sold_prices.py"
+    css = ui.nav_icon_css([asking, sold])
     first, second = css.split(":nth-child(")[1:]
-    assert first.startswith("1)") and ui.icon_data_uri(ui.NAV_ICONS["Asking prices"]) in first
-    assert second.startswith("2)") and ui.icon_data_uri(ui.NAV_ICONS["Sold prices"]) in second
+    assert first.startswith("1)") and ui.icon_data_uri(ui.NAV_ICONS[asking]) in first
+    assert second.startswith("2)") and ui.icon_data_uri(ui.NAV_ICONS[sold]) in second
     assert "font-size: 0 !important" in first  # Streamlit's own glyph is hidden
 
 
-def test_there_is_a_design_icon_for_every_page():
+def test_there_is_a_design_icon_for_every_page_keyed_by_its_file():
+    # By file, not title: the titles change with the language.
     assert list(ui.NAV_ICONS) == [
-        "Sold prices",
-        "Asking prices",
-        "Asking versus sold",
-        "Check a price",
-        "Opportunities",
+        "app_pages/sold_prices.py",
+        "app_pages/asking_prices.py",
+        "app_pages/asking_vs_sold.py",
+        "app_pages/check_price.py",
+        "app_pages/opportunities.py",
     ]
+
+
+def test_every_language_has_a_flag_and_its_own_name():
+    # Adding a language to the dropdown means one flag here and one name in i18n.
+    assert set(ui.FLAGS) == set(i18n.LANGUAGES) == set(i18n.LANGUAGE_NAMES)
+    assert i18n.LANGUAGE_NAMES == {"fr": "Français", "en": "English"}  # never translated
+    for code in i18n.LANGUAGES:
+        uri = ui.flag_data_uri(code)
+        assert uri.startswith("data:image/svg+xml,%3Csvg") and '"' not in uri
+
+
+def _rule(css: str, selector: str) -> str:
+    return css[css.index(selector + " {") :].split("}")[0]
+
+
+def test_the_closed_dropdown_shows_the_current_flag_and_code():
+    picker = f".st-key-{ui.LANGUAGE_PICKER}"
+    for current, other in (("fr", "en"), ("en", "fr")):
+        css = ui.language_picker_css(i18n.LANGUAGES, current)
+        flag = _rule(css, f'{picker} [role="group"]::before')
+        assert ui.flag_data_uri(current) in flag and ui.flag_data_uri(other) not in flag
+        assert f'content: "{current.upper()}";' in _rule(css, f'{picker} [role="group"]::after')
+    # The name stays the box's real text (for screen readers), only painted transparent.
+    assert "\n  color: transparent !important;" in _rule(css, f'{picker} input[role="combobox"]')
+    assert "position: absolute" in _rule(css, picker)  # lifted into the logo row
+
+
+def test_the_open_list_shows_each_flag_in_list_order():
+    css = ui.language_picker_css(("en", "fr"), "fr")
+    listbox = f'[role="listbox"][aria-label="{ui.LANGUAGE_PICKER_LABEL}"]'
+    first = _rule(css, f'{listbox} [role="option"][data-key="0"] > div::before')
+    second = _rule(css, f'{listbox} [role="option"][data-key="1"] > div::before')
+    assert ui.flag_data_uri("en") in first and ui.flag_data_uri("fr") in second
 
 
 def test_icon_data_uri_is_an_encoded_stroke_svg():
