@@ -489,3 +489,10 @@ def test_page_says_so_in_french_when_the_database_is_down(fake_data, monkeypatch
     app = run_page_in("fr")
     assert not app.exception
     assert app.main.warning[0].value.startswith("La base de données est inaccessible")
+
+
+def test_commune_value_column_grows_for_a_longer_french_tag():
+    # 120px holds "Low sample"; "Échantillon faible" is longer, so the column may grow
+    # rather than push the warning icon out of the tag.
+    html = view.communes_html(_comparison(**{TOULON: (2692.0, 2582)}), TOULON)
+    assert "grid-template-columns:200px minmax(0,1fr) minmax(120px,max-content)" in html

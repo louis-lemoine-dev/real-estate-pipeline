@@ -355,7 +355,8 @@ def communes_html(comparison: pd.DataFrame, selected: str) -> str:
             value = f'<span style="{value_style}">{euros(median)}</span>'
         cells += [f'<span style="{name_style}">{escape(row["commune"])}</span>', bar, value]
     return (
-        '<div style="display:grid;grid-template-columns:200px minmax(0,1fr) 120px;'
+        '<div style="display:grid;'
+        "grid-template-columns:200px minmax(0,1fr) minmax(120px,max-content);"
         f'gap:9px 14px;align-items:center;font-size:14px">{"".join(cells)}</div>'
     )
 
