@@ -29,20 +29,22 @@ def test_the_current_page_in_the_menu_sits_on_white():
 
 
 def test_each_menu_item_gets_the_design_icon_of_its_page_in_menu_order():
-    css = ui.nav_icon_css(["Asking prices", "Sold prices"])
+    asking, sold = "app_pages/asking_prices.py", "app_pages/sold_prices.py"
+    css = ui.nav_icon_css([asking, sold])
     first, second = css.split(":nth-child(")[1:]
-    assert first.startswith("1)") and ui.icon_data_uri(ui.NAV_ICONS["Asking prices"]) in first
-    assert second.startswith("2)") and ui.icon_data_uri(ui.NAV_ICONS["Sold prices"]) in second
+    assert first.startswith("1)") and ui.icon_data_uri(ui.NAV_ICONS[asking]) in first
+    assert second.startswith("2)") and ui.icon_data_uri(ui.NAV_ICONS[sold]) in second
     assert "font-size: 0 !important" in first  # Streamlit's own glyph is hidden
 
 
-def test_there_is_a_design_icon_for_every_page():
+def test_there_is_a_design_icon_for_every_page_keyed_by_its_file():
+    # By file, not title: the titles change with the language.
     assert list(ui.NAV_ICONS) == [
-        "Sold prices",
-        "Asking prices",
-        "Asking versus sold",
-        "Check a price",
-        "Opportunities",
+        "app_pages/sold_prices.py",
+        "app_pages/asking_prices.py",
+        "app_pages/asking_vs_sold.py",
+        "app_pages/check_price.py",
+        "app_pages/opportunities.py",
     ]
 
 

@@ -14,7 +14,7 @@ from typing import cast
 
 import altair as alt
 import pandas as pd
-from sold_view import euros
+from formatting import euros
 from theme import AMBER, MUTED, TERRACOTTA
 from ui import AXIS_STYLE, BEIGE, GRID, WHITE
 

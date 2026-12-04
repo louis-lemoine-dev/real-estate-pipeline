@@ -15,7 +15,8 @@ from html import escape
 import altair as alt
 import pandas as pd
 from asking_view import listings_word
-from sold_view import SEGMENT_LABELS, percent, short_date, window_period
+from formatting import percent, short_date, window_period
+from i18n import segment_label
 from theme import GREY_BAR, MUTED, NAVY, TERRACOTTA
 from ui import AXIS_STYLE, BEIGE, GRID, WHITE, gap_pill_html
 
@@ -262,7 +263,7 @@ def type_panel_html(pairs: list[AskingVsSold], commune_name: str) -> str:
         axis_svg(scale),
     ]
     for pair in pairs:
-        name = SEGMENT_LABELS[pair.segment]
+        name = segment_label(pair.segment)
         pill = (
             gap_pill_html(gap_label(pair))
             if pair.gap_pct is not None

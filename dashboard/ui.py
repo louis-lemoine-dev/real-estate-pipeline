@@ -17,6 +17,8 @@ from urllib.parse import quote
 
 import pandas as pd
 import streamlit as st
+from formatting import short_date
+from i18n import t
 from theme import BORDER, MUTED, NAVY, TEXT
 
 WHITE = "#FFFFFF"
@@ -301,15 +303,20 @@ GLOBAL_CSS = f"""
 
 # The design's own menu icons (24 x 24, 1.8 stroke), copied from the canvas sidebar.
 # Streamlit's menu only takes Material icons, so these are painted over its icon spot.
+# Keyed by the page's file, not its title, because the title changes with the language.
 NAV_ICONS = {
-    "Sold prices": '<path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-7"/>',
-    "Asking prices": '<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
-    "Asking versus sold": '<path d="M7 4v16M17 4v16"/><path d="M3 8l4-4 4 4M13 16l4 4 4-4"/>',
-    "Check a price": (
+    "app_pages/sold_prices.py": '<path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-7"/>',
+    "app_pages/asking_prices.py": (
+        '<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.5"/>'
+    ),
+    "app_pages/asking_vs_sold.py": (
+        '<path d="M7 4v16M17 4v16"/><path d="M3 8l4-4 4 4M13 16l4 4 4-4"/>'
+    ),
+    "app_pages/check_price.py": (
         '<rect x="5" y="3" width="14" height="18" rx="2"/>'
         '<path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>'
     ),
-    "Opportunities": '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    "app_pages/opportunities.py": '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
 }
 
 
@@ -323,7 +330,7 @@ def icon_data_uri(shapes: str) -> str:
     return "data:image/svg+xml," + quote(svg)
 
 
-def nav_icon_css(page_titles: list[str]) -> str:
+def nav_icon_css(page_files: list[str]) -> str:
     """One rule per menu item, in menu order: hide Streamlit's glyph and paint the
     design's icon in its place, in the text colour."""
     rules = [
@@ -334,18 +341,18 @@ def nav_icon_css(page_titles: list[str]) -> str:
   width: 18px;
   height: 18px;
   background-color: {TEXT};
-  -webkit-mask: url("{icon_data_uri(NAV_ICONS[title])}") center / contain no-repeat;
-  mask: url("{icon_data_uri(NAV_ICONS[title])}") center / contain no-repeat;
+  -webkit-mask: url("{icon_data_uri(NAV_ICONS[page_file])}") center / contain no-repeat;
+  mask: url("{icon_data_uri(NAV_ICONS[page_file])}") center / contain no-repeat;
 }}"""
-        for position, title in enumerate(page_titles, start=1)
+        for position, page_file in enumerate(page_files, start=1)
     ]
     return "<style>\n" + "\n".join(rules) + "\n</style>"
 
 
-def inject_global_css(page_titles: list[str]) -> None:
+def inject_global_css(page_files: list[str]) -> None:
     """Add the shared stylesheet and the menu icons for the pages, in menu order
     (st.html with only a <style> takes no space)."""
-    st.html(GLOBAL_CSS + nav_icon_css(page_titles))
+    st.html(GLOBAL_CSS + nav_icon_css(page_files))
 
 
 # The container every page runs in (see app.py); its key gives the 22px gaps.
@@ -386,18 +393,12 @@ def gap_pill_html(text: str, muted: bool = False) -> str:
     return f'<span class="tm-gap{extra}">{escape(text)}</span>'
 
 
-def _short(value: date) -> str:
-    return f"{value.day} {value:%b %Y}"
-
-
 def sidebar_footer_html(latest_sale: date, listings_as_of: pd.Timestamp | None) -> str:
     """Where the data comes from, as at the bottom of the design's sidebar."""
     listings = (
-        "Listings: ParuVendu, none recorded yet."
+        t("frame.footer.no_listings")
         if listings_as_of is None
-        else f"Listings: ParuVendu, as of {_short(listings_as_of)}."
+        else t("frame.footer.listings", date=short_date(listings_as_of))
     )
-    return (
-        f'<div class="tm-footer">Sold prices: DVF, resales only, data up to '
-        f"{_short(latest_sale)}.<br>{listings}</div>"
-    )
+    sold = t("frame.footer.sold", date=short_date(latest_sale))
+    return f'<div class="tm-footer">{escape(sold)}<br>{escape(listings)}</div>'

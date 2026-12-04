@@ -17,6 +17,7 @@ from datetime import date
 
 import pandas as pd
 import streamlit as st
+from i18n import t
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from ui import sidebar_footer_html
@@ -34,10 +35,11 @@ from real_estate_pipeline.common.db import get_engine
 
 logger = logging.getLogger(__name__)
 
-DATABASE_UNREACHABLE_MESSAGE = (
-    "The database is not reachable right now. If the Supabase project is paused, "
-    "restore it in the Supabase dashboard, then reload this page."
-)
+
+def unreachable_message() -> str:
+    """What the page says when the database cannot be reached, in the current language."""
+    return t("frame.unreachable")
+
 
 # How long the data status is kept before being read again (seconds).
 STATUS_TTL_SECONDS = 600
@@ -102,7 +104,7 @@ def show_data_status(status: DataStatus | None) -> None:
     """In the sidebar: where the data comes from, as at the foot of the design's sidebar,
     or a plain message when the database cannot be reached (status None)."""
     if status is None:
-        st.sidebar.warning(DATABASE_UNREACHABLE_MESSAGE, icon=":material/cloud_off:")
+        st.sidebar.warning(unreachable_message(), icon=":material/cloud_off:")
     else:
         st.sidebar.html(sidebar_footer_html(status.latest_sale, status.listings_as_of))
 
@@ -184,11 +186,11 @@ def read_or_stop[T](reader: Callable[..., T], *args: object) -> T:
         shared_engine()
     except KeyError:
         logger.warning("Dashboard: DATABASE_URL is not set, so the database cannot be reached.")
-        st.warning(DATABASE_UNREACHABLE_MESSAGE, icon=":material/cloud_off:")
+        st.warning(unreachable_message(), icon=":material/cloud_off:")
         st.stop()
     try:
         return reader(*args)
     except SQLAlchemyError as error:
         logger.warning("Dashboard: database not reachable (%s).", type(error).__name__)
-        st.warning(DATABASE_UNREACHABLE_MESSAGE, icon=":material/cloud_off:")
+        st.warning(unreachable_message(), icon=":material/cloud_off:")
         st.stop()

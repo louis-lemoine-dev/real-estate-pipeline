@@ -11,9 +11,9 @@ from typing import cast
 
 import data_access
 import opportunities_view as view
-import sold_view
 import streamlit as st
 import ui
+from i18n import SEGMENTS, segment_label
 
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 from real_estate_pipeline.analysis.opportunities import Order, rank_listings
@@ -25,8 +25,8 @@ listings = data_access.read_or_stop(data_access.live_listings)
 with st.sidebar:
     segment = st.selectbox(
         "Property type",
-        list(sold_view.SEGMENT_LABELS),
-        format_func=sold_view.SEGMENT_LABELS.__getitem__,
+        list(SEGMENTS),
+        format_func=segment_label,
         key="opp_segment",
     )
     commune = st.selectbox(

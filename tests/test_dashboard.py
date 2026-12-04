@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import data_access
+import i18n
 import pandas as pd
 import pytest
 import streamlit as st
@@ -117,22 +118,16 @@ def test_app_starts_on_sold_prices_and_warns_without_database():
     # stops before its title; the sidebar carries the same message.
     app = run_app()
     assert not app.exception
-    assert [warning.value for warning in app.main.warning] == [
-        data_access.DATABASE_UNREACHABLE_MESSAGE
-    ]
+    assert [warning.value for warning in app.main.warning] == [data_access.unreachable_message()]
     assert not app.title
-    assert [warning.value for warning in app.sidebar.warning] == [
-        data_access.DATABASE_UNREACHABLE_MESSAGE
-    ]
+    assert [warning.value for warning in app.sidebar.warning] == [data_access.unreachable_message()]
 
 
 def test_app_warns_when_the_database_is_unreachable(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("DATABASE_URL", UNREACHABLE_URL)
     app = run_app()
     assert not app.exception
-    assert [warning.value for warning in app.sidebar.warning] == [
-        data_access.DATABASE_UNREACHABLE_MESSAGE
-    ]
+    assert [warning.value for warning in app.sidebar.warning] == [data_access.unreachable_message()]
 
 
 def test_app_shows_the_data_sources_when_the_database_answers(monkeypatch: pytest.MonkeyPatch):
@@ -166,3 +161,59 @@ def test_app_shows_the_data_sources_when_the_database_answers(monkeypatch: pytes
     assert not app.sidebar.warning
     # Present in the sidebar; its place at the foot comes from the stylesheet (margin-top).
     assert sidebar_footer_html(STATUS.latest_sale, AS_OF) in _html(app.sidebar)
+
+
+# --- The language switch (task 4.2.9a) ----------------------------------------------
+
+
+def test_app_starts_in_english_without_address_or_browser_language():
+    # The test runner sends no browser language, so nothing chooses French.
+    app = run_app()
+    assert not app.exception
+    switch = app.segmented_control(key="language")
+    assert switch.value == "en" and switch.options == ["FR", "EN"]
+    assert app.query_params["lang"] == "en"
+
+
+def test_lang_in_the_address_opens_the_app_in_french():
+    app = AppTest.from_file(APP, default_timeout=TIMEOUT_SECONDS)
+    app.query_params["lang"] = "fr"
+    app.run()
+    assert not app.exception
+    assert app.segmented_control(key="language").value == "fr"
+    assert [warning.value for warning in app.sidebar.warning] == [
+        "La base de données est inaccessible pour le moment. Si le projet Supabase est en "
+        "pause, réactivez-le dans le tableau de bord Supabase, puis rechargez cette page."
+    ]
+
+
+def test_the_switch_changes_the_language_and_the_address_follows():
+    app = run_app()
+    app.segmented_control(key="language").set_value("fr").run()
+    assert not app.exception
+    assert app.query_params["lang"] == "fr"
+    assert app.sidebar.warning[0].value.startswith("La base de données")
+    app.segmented_control(key="language").set_value("en").run()
+    assert app.query_params["lang"] == "en"
+    assert app.sidebar.warning[0].value.startswith("The database")
+
+
+def test_clicking_the_selected_language_keeps_it():
+    # A segmented control empties when its selected option is clicked again; the app
+    # then keeps the language the visitor had rather than falling back to English.
+    app = AppTest.from_file(APP, default_timeout=TIMEOUT_SECONDS)
+    app.query_params["lang"] = "fr"
+    app.run()
+    app.segmented_control(key="language").set_value(None).run()
+    assert not app.exception
+    assert app.segmented_control(key="language").value == "fr"
+    assert app.sidebar.warning[0].value.startswith("La base de données")
+
+
+def test_footer_in_french():
+    with i18n.use("fr"):
+        footer = sidebar_footer_html(STATUS.latest_sale, AS_OF)
+        empty = sidebar_footer_html(STATUS.latest_sale, None)
+    assert "Prix de vente : DVF, reventes uniquement, données jusqu&#x27;au 31 déc. 2025." in footer
+    assert "Annonces : ParuVendu, au 20 nov. 2026." in footer
+    assert "aucune enregistrée pour l&#x27;instant" in empty

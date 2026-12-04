@@ -10,6 +10,8 @@ import data_access
 import sold_view
 import streamlit as st
 import ui
+from formatting import short_date
+from i18n import SEGMENTS, segment_label, segment_plural
 
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 
@@ -24,8 +26,8 @@ with st.sidebar:
     segment = (
         st.segmented_control(
             "Property type (monthly charts)",
-            list(sold_view.SEGMENT_LABELS),
-            format_func=sold_view.SEGMENT_LABELS.__getitem__,
+            list(SEGMENTS),
+            format_func=segment_label,
             default="apartment",
             required=True,
             key="asking_segment",
@@ -66,7 +68,7 @@ stats = data_access.read_or_stop(data_access.asking_stats, rooms, dpe)
 
 # --- Title, subtitle and the always-visible warning --------------------------------
 st.title(f"Asking prices · {commune_name}")
-as_of = "" if stats.as_of is None else f", as of {sold_view.short_date(stats.as_of)}"
+as_of = "" if stats.as_of is None else f", as of {short_date(stats.as_of)}"
 filters = view.filter_summary(rooms, dpe)
 st.caption(
     f"What sellers ask on ParuVendu per m², live listings{as_of}. Asking prices, "
@@ -75,7 +77,7 @@ st.caption(
 st.warning(view.LIVE_BANNER_TEXT, icon=":material/warning:", title=view.LIVE_BANNER_TITLE)
 
 # --- One card per property type ----------------------------------------------------
-segments = list(sold_view.SEGMENT_PLURALS.items())
+segments = [(name, segment_plural(name)) for name in SEGMENTS]
 all_figures = {name: view.segment_figures(stats, commune, name) for name, _ in segments}
 shown = [figures for figures in all_figures.values() if figures is not None]
 scale = view.card_scale(shown)  # one scale for both cards, so they compare at a glance
@@ -85,7 +87,7 @@ for column, (name, plural) in zip(cards, segments, strict=True):
         ui.html(view.type_card_html(all_figures[name], plural, commune_name, scale))
 
 # --- Month by month ----------------------------------------------------------------
-plural = sold_view.SEGMENT_PLURALS[segment]
+plural = segment_plural(segment)
 history = data_access.read_or_stop(data_access.asking_history, commune, segment, rooms, dpe)
 badge = view.collecting_badge(history)
 nothing_yet = '<div class="tm-muted">No listing seen yet for this commune and type.</div>'

@@ -550,5 +550,5 @@ def test_page_says_so_and_stops_when_the_database_is_down(fake_data, monkeypatch
     app = run_page()
 
     assert not app.exception
-    assert data_access.DATABASE_UNREACHABLE_MESSAGE in [w.value for w in app.main.warning]
+    assert data_access.unreachable_message() in [w.value for w in app.main.warning]
     assert not _cards(app)

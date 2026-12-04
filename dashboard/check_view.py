@@ -14,7 +14,8 @@ from datetime import date
 from html import escape
 
 from asking_view import listings_word
-from sold_view import SEGMENT_PLURALS, percent, window_period
+from formatting import percent, window_period
+from i18n import segment_plural
 from theme import MUTED, NAVY, TERRACOTTA, TEXT
 from ui import GRID
 
@@ -81,7 +82,7 @@ def sold_period(check: PriceCheck) -> str:
 
 def place(check: PriceCheck) -> str:
     """ "Toulon apartments"."""
-    return f"{COMMUNE_NAMES[check.commune_code]} {SEGMENT_PLURALS[check.segment]}"
+    return f"{COMMUNE_NAMES[check.commune_code]} {segment_plural(check.segment)}"
 
 
 def gap_euros_text(gap: float | None) -> str:
@@ -442,7 +443,7 @@ def anchor_text(check: PriceCheck) -> str:
 def why_lines(check: PriceCheck) -> list[str]:
     """Selling: the "Why this range" list."""
     commune = COMMUNE_NAMES[check.commune_code]
-    plural = SEGMENT_PLURALS[check.segment]
+    plural = segment_plural(check.segment)
     period = sold_period(check)
     surface = f"{check.surface:,.0f} m²"
     sold = check.sold

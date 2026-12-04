@@ -12,6 +12,7 @@ import data_access
 import sold_view
 import streamlit as st
 import ui
+from i18n import SEGMENTS, segment_label
 
 from real_estate_pipeline.analysis.listings import COMMUNE_NAMES
 from real_estate_pipeline.analysis.price_check import check_price
@@ -46,8 +47,8 @@ with st.container(key=f"{ui.PANEL}{ui.FORM}property"):
     )
     segment = fields[1].selectbox(
         "Property type",
-        list(sold_view.SEGMENT_LABELS),
-        format_func=sold_view.SEGMENT_LABELS.__getitem__,
+        list(SEGMENTS),
+        format_func=segment_label,
         key="check_segment",
     )
     surface = fields[2].number_input(
