@@ -697,3 +697,14 @@ def test_dot_rows_and_chart_in_french():
         "Médiane affichée €/m²",
         "Annonces avec surface",
     }
+
+
+def test_row_counts_break_only_between_counts():
+    # French counts are longer; "2 582 ventes · 102 annonces" must not split "102" from
+    # "annonces" in the narrow first column.
+    with i18n.use("fr"):
+        html = view.type_panel_html([_pair(sold_count=2582)], "Toulon")
+    assert (
+        f'<span style="white-space:nowrap">2{NNBSP}582 ventes</span> · '
+        '<span style="white-space:nowrap">35 annonces</span>' in html
+    )

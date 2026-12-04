@@ -254,6 +254,15 @@ def counts_text(pair: AskingVsSold) -> str:
     return text + t("compare.counts.low") if low else text
 
 
+def _counts_html(pair: AskingVsSold) -> str:
+    """The counts of a row, each kept whole ("102 annonces" never splits), so a narrow
+    column breaks the line only after a "·"."""
+    return " · ".join(
+        f'<span style="white-space:nowrap">{escape(part)}</span>'
+        for part in counts_text(pair).split(" · ")
+    )
+
+
 def legend_html() -> str:
     """Navy circle = sold, terracotta square = asking."""
     return (
@@ -292,7 +301,7 @@ def type_panel_html(pairs: list[AskingVsSold], commune_name: str) -> str:
         )
         cells += [
             f'<div><div style="font-weight:600">{name}</div>'
-            f'<div class="tm-muted">{escape(counts_text(pair))}</div></div>',
+            f'<div class="tm-muted">{_counts_html(pair)}</div></div>',
             f"<span>{pill}</span>",
             dot_svg(pair, scale, place(commune_name, pair.segment)),
         ]
