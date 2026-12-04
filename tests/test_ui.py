@@ -70,7 +70,7 @@ def test_the_closed_dropdown_shows_the_current_flag_and_code():
         assert ui.flag_data_uri(current) in flag and ui.flag_data_uri(other) not in flag
         assert f'content: "{current.upper()}";' in _rule(css, f'{picker} [role="group"]::after')
     # The name stays the box's real text (for screen readers), only painted transparent.
-    assert "color: transparent" in _rule(css, f'{picker} input[role="combobox"]')
+    assert "\n  color: transparent !important;" in _rule(css, f'{picker} input[role="combobox"]')
     assert "position: absolute" in _rule(css, picker)  # lifted into the logo row
 
 
