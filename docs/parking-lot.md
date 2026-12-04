@@ -1,13 +1,11 @@
 # Open questions & parking lot
 
-_Last updated: 4 December 2026. Items resolved since the 3 November version are listed at the end, with the outcome._
+_Last updated: 4 December 2026 (evening). Items resolved since the 3 November version are listed at the end, with the outcome._
 
 ## Open
 
-### New since 4 December 2026 (4.2.9a and 4.2.9b, French/English)
-- **Pages 4 and 5 are still English only** (pages 2 and 3 were translated in 4.2.9b, PR #61). In French they run wholly in English with a sidebar note. 4.2.9c translates them (and drops the English-only `adjective` of `asking_view.listings_word`, used by page 4), removes them from `TRANSLATED` in `app.py`, removes the note, then sweeps every French page for English left, including chart texts.
-- **"m²" can start a line on its own** ("prix au / m²", seen on page 2's "What is not counted" panel; English "per / m²" can do the same, and page 1 too). Fix in 4.2.9c's sweep with a no-break space before "m²" in both languages.
-- **The language dropdown is placed by CSS** (absolute position in the logo row, flags found through the list's `aria-label` and option order). A Streamlit upgrade can move or break it without any test failing; check it with the Playwright screenshots, as for the menu icons.
+### New since 4 December 2026 (4.2.9, French/English)
+- **The language dropdown is placed by CSS** (still true after 4.2.9c) (absolute position in the logo row, flags found through the list's `aria-label` and option order). A Streamlit upgrade can move or break it without any test failing; check it with the Playwright screenshots, as for the menu icons.
 - **Typing in the closed dropdown filters the list invisibly** (the box's own text is painted transparent so the flag and code show instead). Harmless with two languages; revisit if the list grows.
 
 ### New since 3 December 2026 (4.2.8, Opportunities)
@@ -69,6 +67,8 @@ _Last updated: 4 December 2026. Items resolved since the 3 November version are 
 - FastAPI as a standalone learning project — kept as 3.1 on the Dev Roadmap, not part of this project.
 
 ## Resolved since 3 November 2026
+- **Pages still in English on a French visit:** all five pages are translated (4.2.9a/b/c, PRs #60, #61, #62); the "English with a note" fallback and its note are removed.
+- **"m²" starting a line on its own:** held to the word before it by a no-break space in both languages, in the text lookup (4.2.9c, PR #62).
 - **The database connector not answering on 2 Dec 2026:** it was the free-tier pause; Louis restored the project the same day. The dashboard now shows a plain message when this happens (4.2.4).
 - **Roadmap rows for the first scrape and the listing statistics:** created in Notion on 20 Nov 2026 as 4.0 (Listings data), 4.0.1 and 4.0.2, with Status and Scope filled at Louis's request; the 4.0.1 write-up is on its page.
 - **The 49 rows whose primary commune is outside the twelve:** kept in the table but never returned, because the market queries accept only the twelve known communes (PR #38, 20 Nov 2026).
