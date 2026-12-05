@@ -17,6 +17,11 @@
 name: DVF refresh
 
 on:
+  # TEMPORARY: a check-only run on this PR, to test the real API and database from GitHub.
+  # Remove before merging.
+  pull_request:
+    paths:
+      - .github/workflows/dvf-refresh.yml
   schedule:
     - cron: "41 2 2 * *"
   workflow_dispatch:
