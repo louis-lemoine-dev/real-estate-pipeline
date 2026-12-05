@@ -205,3 +205,11 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **Photos and cover** use the 1000 px version of the stored links, first photo as cover. They are hotlinks to ParuVendu; whether Notion keeps showing them is checked in 6.2.3.
 - **A saved copy of the real field names, types and choices backs a test,** so a renamed field or choice fails in CI instead of in a run.
 - **Insight text stays in English for now,** under French headings. Switching the insight to French is a separate Phase 5 decision (it changes the prompt; redoing the 13 insights costs about $0.31).
+
+## Daily run, 7.1.1 and 7.1.2 (5 Dec 2026)
+- **One thin module, `pipeline.py`, and one script, `scripts/run_daily.py`.** It only sequences the existing runners and decides what a failure means; the scrape and the insight code are unchanged. 7.1.1 and 7.1.2 in one PR (Louis), because a daily command with no failure rules is not safe to schedule.
+- **A failed scrape stops the run; a failed insight stage does not stop the later stages.** No insights from stale data, but a sync reading already-stored insights is still useful and paid-for insights are never lost.
+- **The insight stage counts as failed when every listing sent to the model failed,** not only when it raises. That pattern means a bad key or an outage; as a warning it would look like a quiet day. Some failures among successes, or reaching the spending cap, are warnings (the next run retries).
+- **Check first, then run:** the database must answer and, on a real run, the API key must be set, before anything is read or paid for. A dry run needs no key.
+- **The Notion sync is an empty slot** (`run=None`, "not built yet") until 6.3, so the schedule can be built now without waiting.
+
