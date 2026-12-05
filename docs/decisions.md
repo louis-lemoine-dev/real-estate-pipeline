@@ -150,6 +150,10 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **Cost is estimated in code from real token counts,** with a dated price table; used to guard spending in the model test, never to bill.
 - **`.env.example` holds placeholders only** (public repository rule); the Supabase project reference it carried is replaced.
 
+**AI insights, step 5.3.1 (decided by Louis, 5 Dec 2026, from the model comparison)**
+- **Sonnet 5.5 is the default model for the insight, at medium effort.** In 117 test calls (13 studios, 3 runs per model) it was the only model that gave the same verdict in every run for every studio, and it always counted the photos right, at about 2.4 cents a studio. Opus 5.5 was about as good for twice the price; Haiku 5.5 was too unsteady (verdict changed between runs on 6 of 13 studios, unjustified "cannot_judge"). At a few dozen studios a month the cost is well under $1.
+- **Its generosity is watched, not corrected yet:** Sonnet said "attractive" 27 times of 39, against 14 for Opus. Revisit if real use shows it praising listings Louis would skip.
+
 **AI insights, step 5.4 (decided 5 Dec 2026, built in `insights/store.py` and migration 0006, PR #70)**
 - **One row per attempt, never overwritten.** The newest `ok` row is the current insight and the older rows are its history (like the dated sections on the Notion page). Keeps the model comparison and any "why did the verdict change" question answerable.
 - **Regenerate whenever anything about the listing changes (Louis, 5 Dec 2026),** decided by a fingerprint of everything the model is told: listing facts, tidied description, photo links in order, the sales block. A new year of sales therefore regenerates every listing once (a few dozen studios, well under $1).
