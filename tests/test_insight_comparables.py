@@ -179,6 +179,13 @@ def test_other_settings_are_applied():
     assert not context.stats.low_sample
 
 
+def test_example_count_is_applied():
+    frame = sales(*[(i, date(2025, 6, 1), 75_000, 20.0 + i) for i in range(1, 6)])
+    context = build_context(listing(), frame, START, END, example_count=2)
+    assert context.stats.sale_count == 5
+    assert [sale.id_mutation for sale in context.examples] == [5, 4]  # 25 m2, then 24 m2
+
+
 def test_no_sale_in_the_band_gives_no_figures():
     frame = sales((1, date(2025, 3, 1), 300_000, 90.0))
     context = build_context(listing(), frame, START, END)
@@ -228,6 +235,12 @@ def test_text_block_states_figures_sample_period_and_location_caveat():
     assert "- 2025-04-01: 25 m2, 75,000 EUR, 3,000 EUR/m2" in text
     # Every example in the band is listed; the sale outside it never is.
     assert text.count("\n- ") == 4
+
+
+def test_text_block_shows_a_plus_sign_above_the_median():
+    frame = sales((1, date(2025, 3, 1), 50_000, 25.0))  # 2,000 EUR/m2
+    text = format_context(build_context(listing(), frame, START, END))
+    assert "Listing vs median: +40.0%." in text
 
 
 def test_text_block_without_a_small_sample_has_no_warning():
@@ -323,6 +336,22 @@ def test_contexts_use_the_last_twelve_months_and_the_market_rules(engine):
     assert first.stats.sale_count == 4
     assert second.listing_id == "B"
     assert [sale.id_mutation for sale in second.examples] == [6]
+
+
+def test_each_commune_gets_its_own_sales(engine):
+    _store(
+        engine,
+        _transaction(1),  # Toulon
+        _transaction(2, commune_code="83069"),  # Hyères
+    )
+    listings = pd.DataFrame(
+        [listing(id="T"), listing(id="H", location="Hyères (83)"), listing(id="T2")]
+    )
+    toulon, hyeres, toulon_again = comparable_contexts(engine, listings)
+    assert [sale.id_mutation for sale in toulon.examples] == [1]
+    assert [sale.id_mutation for sale in hyeres.examples] == [2]
+    assert hyeres.stats.commune_code == "83069"
+    assert [sale.id_mutation for sale in toulon_again.examples] == [1]
 
 
 def test_contexts_accept_an_explicit_window(engine):
