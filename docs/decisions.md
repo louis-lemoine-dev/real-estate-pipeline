@@ -230,3 +230,9 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **Secrets only in the run step, and the Supabase project id masked on its own:** the repo and its logs are public, and GitHub masks a secret only as a whole. Inputs go through environment variables (no script injection).
 - **The Notion sync joins the daily run as stage 3,** failed only when it cannot start or every listing failed, and never stopping an earlier stage (as decided at 7.1.2).
 
+## Failure alerts, 7.4 (5 Dec 2026)
+- **GitHub's failure email plus a missed-run watchdog (healthchecks.io),** chosen by Louis over "email only" and "email plus an issue". Reason: the real risk is a run that never starts (schedule disabled, outage), which looks like a quiet market, and only an outside check that waits for a check-in notices that. Setup: period 1 day, grace 2 hours; the ping address is the optional secret `HEALTHCHECK_URL`.
+- **Only scheduled real runs check in.** A dry run or a manual run would make a broken schedule look healthy. A failed run calls the `/fail` address.
+- **A check-in failure never changes the run's result,** and the log shows only the error type, because the HTTP library's error text contains the secret address.
+- **No JSON logs.** The stage reports already carry the counts; the run's GitHub summary page (failures first) makes them findable. One reader, public repo: readable beats machine-readable.
+- **Failure tests are dry runs only:** the manual button's "break on purpose" (database or notion) forces a dry run, so a test can never write or pay.
