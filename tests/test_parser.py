@@ -280,7 +280,7 @@ def test_extract_photo_urls_skips_placeholders_logos_and_repeats():
     assert extract_photo_urls(card) == [photo_1, photo_2]
 
 
-def test_extract_photo_urls_is_an_empty_list_without_a_slider():
+def test_extract_photo_urls_is_an_empty_list_without_photo_slides():
     card = BeautifulSoup('<div class="blocAnnonce"></div>', "html.parser").find("div")
     assert isinstance(card, Tag)
 

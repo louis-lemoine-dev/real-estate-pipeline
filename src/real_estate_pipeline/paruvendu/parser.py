@@ -318,23 +318,19 @@ def extract_photo_urls(card: Tag) -> list[str]:
     """
     Extract the listing's photo links, in the order the card shows them.
 
-    The first link is the main photo. Only the card's photo slider
-    (div.swiper-container-liste) is read: the seller's logo elsewhere on
-    the card also goes through the image proxy and must not be taken for
-    a photo. In each slide the <img> src is used, or, when it is a
-    placeholder, the address an inline script assigns to it. The last
+    The first link is the main photo. Only the photo slides
+    (div.swiper-slide) are read: the seller's logo elsewhere on the card
+    also goes through the image proxy and must not be taken for a photo.
+    In each slide the <img> src is used, or, when it is a placeholder,
+    the address an inline script assigns to it. The last
     slide is often blurred behind "Voir d'autres photos": the blur is CSS
     only and its link is a real photo, so it is kept.
 
     The links are kept exactly as served (320 px wide). Returns an empty
     list when the card has no photo, never None.
     """
-    slider = card.find("div", class_="swiper-container-liste")
-    if not isinstance(slider, Tag):
-        return []
-
     urls: list[str] = []
-    for slide in slider.find_all("div", class_="swiper-slide"):
+    for slide in card.find_all("div", class_="swiper-slide"):
         if not isinstance(slide, Tag):
             continue
         candidates: list[str] = []
