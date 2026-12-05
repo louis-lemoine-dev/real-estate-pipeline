@@ -13,16 +13,20 @@ writes nothing. On GitHub it runs every morning (.github/workflows/daily-run.yml
 First the run checks that the database answers and, for a real run, that the
 Anthropic key is set; if not, nothing runs. The sync needs NOTION_API_KEY.
 A failed scrape stops the run; a failed insight stage does not stop the later
-stages. The exit code is 1 if any check
+stages. On GitHub the report is also written to the run's summary page, and a real
+scheduled run checks in with the missed-run watchdog (HEALTHCHECK_URL, optional; 7.4).
+The exit code is 1 if any check
 or stage failed, so a scheduled run cannot fail silently. Re-running is safe.
 """
 
 import argparse
 import logging
+import os
 import sys
 
 from real_estate_pipeline.common.db import get_engine
 from real_estate_pipeline.insights.run import DEFAULT_COST_LIMIT_USD
+from real_estate_pipeline.monitoring import ping_watchdog, write_github_summary
 from real_estate_pipeline.pipeline import format_daily_report, run_daily
 
 
@@ -60,6 +64,8 @@ def main(arguments: list[str]) -> int:
 
     print()
     print(format_daily_report(result))
+    write_github_summary(result, os.environ.get("GITHUB_STEP_SUMMARY"))
+    ping_watchdog(os.environ.get("HEALTHCHECK_URL"), result)
     return 1 if result.failed else 0
 
 
