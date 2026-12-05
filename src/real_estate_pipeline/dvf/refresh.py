@@ -231,6 +231,8 @@ def format_refresh_report(report: RefreshReport) -> str:
         lines.append(f"Counts recorded for: {', '.join(report.recorded) or 'none'}")
     elif plan.to_load and report.check_only:
         lines.append("Check only: nothing was loaded or recorded.")
-    elif not plan.to_load:
+    elif not plan.to_load and not plan.dropped and not plan.unreadable:
         lines.append("Nothing new in the DVF API: no load needed.")
+    elif not plan.to_load:
+        lines.append("Nothing was loaded: see the problems above.")
     return "\n".join(lines)

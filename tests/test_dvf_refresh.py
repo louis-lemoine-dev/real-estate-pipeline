@@ -448,6 +448,13 @@ def test_the_report_says_when_nothing_is_new():
     assert "Nothing new in the DVF API" in format_refresh_report(report)
 
 
+def test_the_report_never_says_nothing_is_new_when_counts_could_not_be_read():
+    report = RefreshReport(plan=RefreshPlan(unreadable={REVEST: "boom"}), reported_counts={})
+    text = format_refresh_report(report)
+    assert "Nothing new" not in text
+    assert "Nothing was loaded" in text
+
+
 def test_the_report_flags_drops_and_unreadable_counts():
     report = RefreshReport(
         plan=RefreshPlan(dropped=[CountDrop(REVEST, 773, 700)], unreadable={PRADET: "boom"}),
