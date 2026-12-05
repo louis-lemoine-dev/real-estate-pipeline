@@ -260,8 +260,19 @@ def test_sync_where_every_listing_failed_is_a_failure() -> None:
     assert report.warnings == ()
 
 
-@pytest.mark.parametrize("success", [notion_sync.CREATED, notion_sync.UNCHANGED])
+@pytest.mark.parametrize(
+    "success",
+    [
+        notion_sync.CREATED,
+        notion_sync.UPDATED,
+        notion_sync.UNCHANGED,
+        notion_sync.SKIPPED_WITHDRAWN,
+        notion_sync.WOULD_CREATE,
+        notion_sync.WOULD_UPDATE,
+    ],
+)
 def test_sync_with_some_failures_is_a_warning(success: str) -> None:
+    """Each handled listing counts as a success, so one failure next to it is only a warning."""
     report = judge_sync_run(sync_result(success, notion_sync.FAILED))
     assert report.error is None
     assert report.warnings == ("1 listing(s) failed in Notion; the next run fixes them",)
