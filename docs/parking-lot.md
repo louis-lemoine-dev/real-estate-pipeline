@@ -13,6 +13,11 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 - **The language dropdown is placed by CSS** (still true after 4.2.9c) (absolute position in the logo row, flags found through the list's `aria-label` and option order). A Streamlit upgrade can move or break it without any test failing; check it with the Playwright screenshots, as for the menu icons.
 - **Typing in the closed dropdown filters the list invisibly** (the box's own text is painted transparent so the flag and code show instead). Harmless with two languages; revisit if the list grows.
 
+### New since 5 December 2026 (4.0.4, photo links)
+- **Photo links can rot.** A link works while the listing is live and the image proxy keeps it (cached about 90 days); nothing re-checks old links. Fine while the insights only read live listings, to revisit if photos are ever shown for delisted ones.
+- **ParuVendu's terms forbid copying the site's content, photos included** (the same clause technically covers the text we already scrape). Links only and private use keep us at the lightest end; do not republish photos, and think again before the dashboard goes public.
+- **Photos are not yet used.** The insights thread will read them (sending the links to the model is a lighter use than republishing, but still outside the terms); the model should treat what it sees as "visible in photos", not fact.
+
 ### New since 5 December 2026 (4.0.3, full Toulon coverage)
 - **Duplicate and re-post listings.** 28 pairs of live listings (56, about 7%) share type, rooms, surface and price under different ids, often consecutive (one agency posting twice); re-posts also come back under new ids after the old one goes. They inflate the counts and would reach the Phase 5 AI step as "new". Proposed as the next task (design first).
 - **Some locations carry extra text:** land and building listings show "(534€/m²) Toulon (83)" or "Immeuble 466 m 2 Toulon (83)" as their location (5 of 780 live). Check whether the commune matching of the listing statistics handles them (they have no segment today, so the figures are probably unaffected).

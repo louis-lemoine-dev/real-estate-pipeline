@@ -80,6 +80,7 @@ def test_add_price_per_m2_missing_surface_is_na():
         has_asterisk=False,
         location="Toulon (83)",
         amenities=[],
+        photo_urls=[],
         description=None,
     )
     df = to_dataframe([land_listing])
