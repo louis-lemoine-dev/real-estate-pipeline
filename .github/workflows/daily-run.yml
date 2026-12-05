@@ -1,0 +1,96 @@
+# The daily run on GitHub (roadmap 7.2): scrape ParuVendu, make the AI insights,
+# sync the Notion Pipeline. Same command as on the Mac: scripts/run_daily.py.
+#
+# - Every morning at 05:17 UTC (06:17 in Toulon in winter, 07:17 in summer): off-peak for
+#   ParuVendu, and an odd minute because GitHub delays runs at the top of the hour.
+# - "Run workflow" button in the Actions tab: a dry run by default (reads only, no cost).
+# - Pause: Actions tab > "Daily run" > "..." > Disable workflow (Enable to resume).
+#   GitHub disables schedules in a public repo after 60 days without activity.
+# - The keys are repository secrets (Settings > Secrets and variables > Actions):
+#   DATABASE_URL, ANTHROPIC_API_KEY, NOTION_API_KEY. Only the run step receives them.
+#   The logs are public: never print the environment, never use `set -x`.
+
+name: Daily run
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: read only, nothing written, no AI cost"
+        type: boolean
+        default: true
+      max_cost:
+        description: "AI spending cap for this run, in US dollars"
+        type: string
+        default: "1.00"
+
+permissions:
+  contents: read
+
+# Never two runs at once; a run that has started is not cancelled.
+concurrency:
+  group: daily-run
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - name: Cache Poetry dependencies
+        uses: actions/cache@v5
+        with:
+          path: .venv
+          key: poetry-main-${{ runner.os }}-${{ hashFiles('poetry.lock') }}
+
+      - name: Configure Poetry to use in-project venv
+        run: poetry config virtualenvs.in-project true
+
+      - name: Install dependencies (no dev tools)
+        run: poetry install --only main
+
+      # GitHub hides a secret's whole value, not its pieces. The Supabase project id is part
+      # of the database user name (postgres.<id>), which a connection error can print.
+      - name: Hide the Supabase project id in the logs
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          rest="${DATABASE_URL#*://}"
+          user="${rest%%:*}"
+          project_id="${user#*.}"
+          # Pooler user names look like postgres.<id>; a plain "postgres" has no id to hide.
+          if [ "$user" != "$project_id" ] && [ -n "$project_id" ]; then
+            echo "::add-mask::$user"
+            echo "::add-mask::$project_id"
+          fi
+
+      - name: Run the daily pipeline
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+          # Inputs go through the environment, never pasted into the script text.
+          EVENT_NAME: ${{ github.event_name }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
+          MAX_COST_INPUT: ${{ inputs.max_cost }}
+        run: |
+          args=()
+          # Only the schedule, or the button with "dry run" unticked, makes a real run.
+          if [ "$EVENT_NAME" != "schedule" ] && [ "$DRY_RUN_INPUT" != "false" ]; then
+            args+=(--dry-run)
+          fi
+          if [ -n "$MAX_COST_INPUT" ]; then
+            args+=(--max-cost "$MAX_COST_INPUT")
+          fi
+          poetry run python scripts/run_daily.py "${args[@]}"

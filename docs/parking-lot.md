@@ -4,8 +4,12 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 
 ## Open
 
+### New since 5 December 2026 (7.2, daily run on GitHub)
+- **No real (writing) run from GitHub yet.** Do the first one with the "Run workflow" button, box unticked, with Louis's go (7.1.3), before relying on the schedule; the schedule makes a real run from the morning after the merge.
+- **Masking inside an error message is untested:** check it with a deliberately bad key (7.4.3), and read that log.
+- **GitHub disables the schedule after 60 days without repo activity** (public repo): re-enable it in the Actions tab after a long pause (7.2.3).
+
 ### New since 5 December 2026 (6.3, sync run)
-- **The sync is started by hand** (`scripts/sync_notion.py`). Running it after each scrape and insight run belongs to Phase 7.
 - **A card deleted in Notion comes back on the next run.** Use Triage "Écarté" to set a listing aside; a "hidden" rule could be added if deleting turns out to be a habit.
 - **A listing that stops matching the criteria keeps its card and is no longer updated** (only listings with a successful insight are read). Decide whether such a card should be marked, if it happens.
 - **A listing whose later insight attempts all fail keeps showing its last good insight,** because the newest `ok` insight is used.
@@ -111,6 +115,7 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 - FastAPI as a standalone learning project — kept as 3.1 on the Dev Roadmap, not part of this project.
 
 ## Resolved since 3 November 2026
+- **The Notion sync is started by hand** (6.3): resolved 5 Dec 2026, it is stage 3 of the daily run (PR #79).
 - **The default model was not in the code, and nothing wrote a real model answer to `listing_insights`:** Sonnet 5.5 is now `generate.DEFAULT_MODEL`, and the end-to-end run saved an insight for all 13 matching studios (5.4.4, PR #73).
 - **Only about 140 of the Toulon listings were reachable** and **"gone" included listings that only left the visible window:** the scraper now reads every priced listing by price band (780 of 781; 4.0.3, PR #63). The real run brought 63 wrongly-gone listings back. "Gone" still does not mean "sold", and the idea of checking a listing's own page before marking it gone stays open for Phase 7.
 - **The scraper had no retry and died on the 404 after the last page:** it now retries a timeout, a dropped connection or a 5xx (3 tries), and never asks for a page past the end of a band (4.0.3, PR #63).

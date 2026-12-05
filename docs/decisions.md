@@ -223,3 +223,10 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **Check first, then run:** the database must answer and, on a real run, the API key must be set, before anything is read or paid for. A dry run needs no key.
 - **The Notion sync is an empty slot** (`run=None`, "not built yet") until 6.3, so the schedule can be built now without waiting.
 
+## Daily run on GitHub, 7.2.1 and 7.2.2 (5 Dec 2026)
+- **GitHub Actions, not the Mac:** a dry run on the PR showed ParuVendu answers GitHub's machines as well as the Mac. Running on the Mac (launchd) stays the fallback if the site starts refusing them.
+- **05:17 UTC every day:** off-peak for ParuVendu and an odd minute (GitHub delays runs at the top of the hour). Listings are ready by 06:20 in Toulon.
+- **The button defaults to a dry run;** only the schedule, or the button with the box unticked, writes and pays. The $1 cap per run stays, with the $10 monthly cap of the Anthropic workspace.
+- **Secrets only in the run step, and the Supabase project id masked on its own:** the repo and its logs are public, and GitHub masks a secret only as a whole. Inputs go through environment variables (no script injection).
+- **The Notion sync joins the daily run as stage 3,** failed only when it cannot start or every listing failed, and never stopping an earlier stage (as decided at 7.1.2).
+
