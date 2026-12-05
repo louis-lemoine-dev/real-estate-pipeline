@@ -142,3 +142,10 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **Fixed lists, not free text:** verdict (attractive, fair, expensive, cannot_judge) and action (visit, ask_questions, watch, skip), so each becomes a filterable Notion column. A small or empty sales sample forces "cannot_judge".
 - **Photos are part of the insight (Louis, 5 Dec 2026):** up to six, sent as links at 1000 px. Each strength or weakness names its source, and a photo point is phrased "visible in photos: ...", so it can be filtered or discounted. Links first, with a download fallback only if tests show the API cannot fetch them. Estimated cost about 750 to 1,000 input tokens per photo, to be measured on the 13 studios.
 - **Listing text and photos are untrusted:** read as data, never as instructions.
+
+**AI insights, step 5.3.3 (decided 5 Dec 2026, built in `insights/generate.py`)**
+- **The library's own retries, no hand-written loop.** The `anthropic` client already waits and retries rate limits, overload and network errors (set to 4 retries); copying the DVF client's loop would duplicate it.
+- **A failed insight is a value, not an exception.** One listing failing (refusal, answer cut short, API error) must not abort the run (roadmap 5.3.3); the result says why.
+- **No refusal fallback to another model for now.** A refusal is reported as it is, so the model comparison shows it; production may add it later.
+- **Cost is estimated in code from real token counts,** with a dated price table; used to guard spending in the model test, never to bill.
+- **`.env.example` holds placeholders only** (public repository rule); the Supabase project reference it carried is replaced.
