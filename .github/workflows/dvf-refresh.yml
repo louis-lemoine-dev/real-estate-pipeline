@@ -1,0 +1,99 @@
+# The monthly DVF refresh (roadmap 7.3): reload only the communes whose sales data changed.
+# Same command as on the Mac: scripts/refresh_dvf.py.
+#
+# - DGFiP publishes twice a year (April and October), but the DVF+ API serves a release weeks
+#   or months later (the October 2026 release was still missing on 3 Dec 2026). So instead of
+#   two fixed dates, the run checks every month: the 2nd at 02:41 UTC, done before the daily
+#   run at 05:17, at an odd minute because GitHub delays runs at the top of the hour.
+# - A month with nothing new costs about 15 minutes of reading (one request per commune).
+#   When counts went up, only those communes are reloaded (up to about 75 minutes).
+# - "Run workflow" button in the Actions tab: check only by default (reads, writes nothing).
+#   Untick it to load what changed, or tick "reload all" to reload all twelve communes.
+# - A count that went down is not loaded and fails the run: look before reloading by hand.
+# - Pause: Actions tab > "DVF refresh" > "..." > Disable workflow (Enable to resume).
+# - Needs only the DATABASE_URL repository secret. The logs are public: never print the
+#   environment, never use `set -x`.
+
+name: DVF refresh
+
+on:
+  schedule:
+    - cron: "41 2 2 * *"
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: "Check only: compare the counts, load nothing"
+        type: boolean
+        default: true
+      load_all:
+        description: "Reload all twelve communes (only when check only is unticked)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Never two refreshes at once; a run that has started is not cancelled.
+concurrency:
+  group: dvf-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    # A full reload of all twelve communes took 74 minutes on 4 Nov 2026, and the API's
+    # first requests can take several minutes each when it is cold.
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - name: Cache Poetry dependencies
+        uses: actions/cache@v5
+        with:
+          path: .venv
+          key: poetry-main-${{ runner.os }}-${{ hashFiles('poetry.lock') }}
+
+      - name: Configure Poetry to use in-project venv
+        run: poetry config virtualenvs.in-project true
+
+      - name: Install dependencies (no dev tools)
+        run: poetry install --only main
+
+      # GitHub hides a secret's whole value, not its pieces. The Supabase project id is part
+      # of the database user name (postgres.<id>), which a connection error can print.
+      - name: Hide the Supabase project id in the logs
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          rest="${DATABASE_URL#*://}"
+          user="${rest%%:*}"
+          project_id="${user#*.}"
+          # Pooler user names look like postgres.<id>; a plain "postgres" has no id to hide.
+          if [ "$user" != "$project_id" ] && [ -n "$project_id" ]; then
+            echo "::add-mask::$user"
+            echo "::add-mask::$project_id"
+          fi
+
+      - name: Refresh the DVF sales
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Inputs go through the environment, never pasted into the script text.
+          EVENT_NAME: ${{ github.event_name }}
+          CHECK_ONLY_INPUT: ${{ inputs.check_only }}
+          LOAD_ALL_INPUT: ${{ inputs.load_all }}
+        run: |
+          args=()
+          # Only the schedule, or the button with "check only" unticked, can load anything.
+          if [ "$EVENT_NAME" != "schedule" ] && [ "$CHECK_ONLY_INPUT" != "false" ]; then
+            args+=(--check-only)
+          elif [ "$EVENT_NAME" != "schedule" ] && [ "$LOAD_ALL_INPUT" = "true" ]; then
+            args+=(--all)
+          fi
+          poetry run python scripts/refresh_dvf.py "${args[@]}"

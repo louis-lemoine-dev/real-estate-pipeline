@@ -159,3 +159,41 @@ def test_first_request_is_more_patient_than_later_pages(api, monkeypatch):
     assert [call["timeout"] for call in api.calls] == [111, 22, 22]
     # Later pages leave max_attempts unset, so they use the normal default.
     assert [call["max_attempts"] for call in api.calls] == [7, None, None]
+
+
+# --- fetch_mutation_count (roadmap 7.3): the first page only --------------------------------
+
+
+def test_count_reads_the_first_page_only(api):
+    api.pages = make_pages(list(range(250)))
+
+    assert client.fetch_mutation_count("83034") == 250
+    assert len(api.calls) == 1
+
+
+def test_count_uses_the_same_request_as_a_full_fetch(api):
+    api.pages = make_pages(list(range(250)))
+    client.fetch_mutation_count("83034")
+    count_call = api.calls[0]
+
+    api.calls.clear()
+    fetch_mutations("83034")
+    first_fetch_call = api.calls[0]
+
+    assert count_call == first_fetch_call
+    assert count_call["params"] == {"code_insee": "83034", "fields": "all"}
+    assert count_call["timeout"] == client.FIRST_REQUEST_TIMEOUT_SECONDS
+    assert count_call["max_attempts"] == client.FIRST_REQUEST_MAX_ATTEMPTS
+
+
+def test_count_reports_what_the_api_says_not_the_rows_on_the_page(api):
+    api.pages = make_pages(list(range(100)), count=3159)
+
+    assert client.fetch_mutation_count("83034") == 3159
+
+
+def test_count_missing_raises(api):
+    api.pages = [{"next": None, "results": []}]
+
+    with pytest.raises(IncompleteFetchError, match="no 'count' field"):
+        client.fetch_mutation_count("83034")
