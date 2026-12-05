@@ -2,7 +2,8 @@
 
 This chains the pieces that already exist and were tested one by one:
 
-    scrape -> clean -> read the stored listings -> sanity check -> classify
+    scrape (every listing, band by band) -> coverage check -> clean -> read the
+    stored listings -> sanity check -> classify
     (new / unchanged / modified / gone) -> price deltas -> insert the new ->
     update the re-seen -> mark the confirmed-gone
 
@@ -38,20 +39,20 @@ from real_estate_pipeline.paruvendu.diff import (
     classify_listings,
 )
 from real_estate_pipeline.paruvendu.insert import insert_new_listings
-from real_estate_pipeline.paruvendu.models import Listing
-from real_estate_pipeline.paruvendu.orchestrator import scrape_listings
+from real_estate_pipeline.paruvendu.orchestrator import FullScrape, scrape_all_listings
 from real_estate_pipeline.paruvendu.price_events import compute_price_deltas
 from real_estate_pipeline.paruvendu.update import update_listings
 
 logger = logging.getLogger(__name__)
 
-# The only search URL the project has: Toulon. Page 1 is this URL, page N is
-# this URL with ?p=N (see paruvendu/scraper.py).
+# The only search URL the project has: Toulon. It is read band by band (see
+# paruvendu/orchestrator.py).
 DEFAULT_BASE_URL = "https://www.paruvendu.fr/immobilier/vente/toulon/"
 
-# One page every 1.5 seconds, so this is at most about 5 minutes of requests.
-# It guards against a typo such as 10000, not against a real need.
-MAX_PAGES_LIMIT = 200
+# A scrape must find at least this share of the listings the site says it has,
+# or nothing is written. Listings with no price cannot be reached by price
+# bands (about 20 of 781 on 5 Dec 2026), so 100% is never expected.
+MIN_COVERAGE = 0.85
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,8 @@ class ScrapeRunResult:
     unchanged: int
     modified: int  # price changed
     gone: int  # confirmed gone this run and not yet marked
+    site_total: int = 0  # what the site says the search holds
+    requests: int = 0  # pages requested from the site
     inserted: int = 0
     updated: int = 0
     price_events_logged: int = 0
@@ -77,11 +80,15 @@ def _count(mask: Any) -> int:
     return int(mask.to_numpy().sum())
 
 
-def validate_max_pages(max_pages: int) -> int:
-    """Return max_pages, or raise ValueError if it is not between 1 and the limit."""
-    if not 1 <= max_pages <= MAX_PAGES_LIMIT:
-        raise ValueError(f"max pages must be between 1 and {MAX_PAGES_LIMIT}, got {max_pages}")
-    return max_pages
+def check_coverage(found: int, site_total: int, min_coverage: float = MIN_COVERAGE) -> None:
+    """Raise ScrapeAnomalyError if the scrape found less than `min_coverage` of
+    the listings the site says it has: some bands were missed, so absent
+    listings must not be taken for gone."""
+    if found < min_coverage * site_total:
+        raise ScrapeAnomalyError(
+            f"The scrape found {found} listings but the site says {site_total} "
+            f"(less than {min_coverage:.0%}). Nothing was written."
+        )
 
 
 def load_stored_listings(engine: Engine) -> pd.DataFrame:
@@ -104,9 +111,8 @@ def load_stored_listings(engine: Engine) -> pd.DataFrame:
 def run_scrape(
     engine: Engine,
     base_url: str,
-    max_pages: int,
     dry_run: bool = False,
-    scrape: Callable[[str, int], list[Listing]] = scrape_listings,
+    scrape: Callable[[str], FullScrape] = scrape_all_listings,
     now: pd.Timestamp | None = None,
 ) -> ScrapeRunResult:
     """Scrape the site and bring the database up to date (or report, if dry_run).
@@ -115,22 +121,24 @@ def run_scrape(
     shared timestamp for every step of the run.
 
     Raises, before anything is written:
-        ValueError: max_pages outside 1 to MAX_PAGES_LIMIT.
-        ScrapeAnomalyError: the scrape found nothing at all, or found less than
-            half of the listings currently stored as live (a broken scrape
-            would otherwise look like a mass removal).
-        Anything the scrape itself raises (a failed page, robots.txt refusal).
+        ScrapeAnomalyError: the scrape found nothing at all, found less than
+            MIN_COVERAGE of what the site says it has, or found less than half
+            of the listings currently stored as live (a broken scrape would
+            otherwise look like a mass removal).
+        Anything the scrape itself raises (a failed page, robots.txt refusal,
+            the request cap).
     """
-    validate_max_pages(max_pages)
     if now is None:
         now = pd.Timestamp.now(tz="UTC")
 
-    listings = scrape(base_url, max_pages)
+    full = scrape(base_url)
+    listings = full.listings
     if not listings:
         raise ScrapeAnomalyError(
             "The scrape found no listings at all (blocked page, changed layout "
             "or wrong URL?). Nothing was written."
         )
+    check_coverage(len(listings), full.site_total)
 
     cleaned = clean_listings(listings)
     existing = load_stored_listings(engine)
@@ -167,6 +175,8 @@ def run_scrape(
             unchanged=unchanged,
             modified=modified,
             gone=gone,
+            site_total=full.site_total,
+            requests=full.requests,
             reinstated=would_reinstate,
         )
 
@@ -180,6 +190,8 @@ def run_scrape(
         unchanged=unchanged,
         modified=modified,
         gone=gone,
+        site_total=full.site_total,
+        requests=full.requests,
         inserted=inserted,
         updated=summary.listings_updated,
         price_events_logged=summary.price_events_logged,
@@ -188,13 +200,19 @@ def run_scrape(
     )
 
 
+def _share(part: int, whole: int) -> str:
+    """A whole percentage, or "n/a" when there is nothing to divide by."""
+    return f"{part / whole:.0%}" if whole else "n/a"
+
+
 def format_report(result: ScrapeRunResult) -> str:
     """The run in plain words, ending with what was (or would be) written."""
     lines = [
         "DRY RUN: nothing was written to the database."
         if result.dry_run
         else "REAL RUN: changes were written to the database.",
-        f"Listings found on the site: {result.scraped}",
+        f"Listings found on the site: {result.scraped} of the {result.site_total} it says "
+        f"it has ({_share(result.scraped, result.site_total)}), in {result.requests} requests",
         f"Compared with the database: {result.new} new | {result.unchanged} unchanged | "
         f"{result.modified} price changed | {result.gone} confirmed gone",
     ]
