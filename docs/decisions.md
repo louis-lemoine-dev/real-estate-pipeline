@@ -128,3 +128,10 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **5.1.1 to 5.1.3 in one PR (Louis).** The criteria alone cannot be checked on real listings; with the filter and its tests they form one testable piece.
 - **Three outcomes, not two.** A listing whose surface or room count is missing cannot be judged, so it goes to "review" (kept for Louis, not sent to the AI) instead of being dropped or paid for. A known failure wins over an unknown. Each outcome carries a reason in plain words.
 - **Criteria are validated when created,** so a typo stops the run instead of quietly matching nothing.
+
+**AI insights, step 5.2 (decided 5 Dec 2026, built in `insights/comparables.py`, PR #66)**
+- **Similar = same commune and type, surface within ±10 m², not the room count.** Studios sell at about 3,191 €/m² in Toulon against 2,692 for all apartments, so comparing with all apartments would make every studio look overpriced; the room count is empty for 73% of sales, while a size band keeps the price level with three times the sales.
+- **12 months ending at the latest sale in the data (2025), no automatic widening.** Under 30 sales the result is flagged as a small sample and the model is told so, rather than quietly mixing in less similar sales.
+- **Figures are computed in code, never by the AI** (count, median, q25 to q75, gap to the median), with the dashboard's rules for which sales count, so the dashboard and the insight never disagree.
+- **The model sees the 10 sales closest in size** (ties: newest first), enough to show the spread without a large prompt, plus a line that the sales cover the whole town, not the neighbourhood.
+- **5.2.1 and 5.2.2 in one PR (Louis's approval of the design).**
