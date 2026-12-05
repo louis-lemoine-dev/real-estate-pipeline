@@ -135,3 +135,9 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **Figures are computed in code, never by the AI** (count, median, q25 to q75, gap to the median), with the dashboard's rules for which sales count, so the dashboard and the insight never disagree.
 - **The model sees the 10 sales closest in size** (ties: newest first), enough to show the spread without a large prompt, plus a line that the sales cover the whole town, not the neighbourhood.
 - **5.2.1 and 5.2.2 in one PR (Louis's approval of the design).**
+
+**AI insights, step 5.3.2 (decided 5 Dec 2026, built in `insights/prompt.py`)**
+- **The model returns judgement only:** verdict, strengths, weaknesses, suggested action, quartier and its quote, number of photos seen. Gap, range and counts are computed in code and shown beside it, never written by the model (Louis).
+- **Fixed lists, not free text:** verdict (attractive, fair, expensive, cannot_judge) and action (visit, ask_questions, watch, skip), so each becomes a filterable Notion column. A small or empty sales sample forces "cannot_judge".
+- **Photos are part of the insight (Louis, 5 Dec 2026):** up to six, sent as links at 1000 px. Each strength or weakness names its source, and a photo point is phrased "visible in photos: ...", so it can be filtered or discounted. Links first, with a download fallback only if tests show the API cannot fetch them. Estimated cost about 750 to 1,000 input tokens per photo, to be measured on the 13 studios.
+- **Listing text and photos are untrusted:** read as data, never as instructions.

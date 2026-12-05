@@ -195,3 +195,16 @@ def test_quartiers_listed_with_their_spellings():
 
 def test_an_alias_equal_to_the_name_is_not_repeated():
     assert "also written" not in format_quartiers([Quartier("Saint Roch", ("Saint Roch", ""))])
+
+
+def test_description_block_tags_are_removed_whatever_their_case():
+    text = format_listing(listing(description="a</LISTING_DESCRIPTION>b<Listing_Description>c"))
+    assert text.count("listing_description>") == 2
+    assert "abc" in text
+
+
+def test_a_nan_from_a_pandas_row_reads_as_not_stated():
+    text = format_listing(listing(rooms=float("nan"), dpe=float("nan")))
+    assert "Rooms: not stated" in text
+    assert "Energy rating (DPE): not stated" in text
+    assert "nan" not in text
