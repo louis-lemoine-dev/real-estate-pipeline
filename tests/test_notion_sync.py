@@ -494,8 +494,10 @@ def test_cards_are_matched_by_listing_id_not_title_or_link():
 
 def test_two_cards_with_one_id_update_the_oldest_and_never_add_a_third():
     notion = FakeNotion()
+    newer = notion.add_page("1")  # Notion may list the newer card first
     oldest = notion.add_page("1")
-    newer = notion.add_page("1")
+    notion.pages[newer]["created_time"] = "2026-12-05T12:00:00.000Z"
+    notion.pages[oldest]["created_time"] = "2026-12-05T09:00:00.000Z"
     result = run(notion, [item("1")])
     assert len(notion.cards_for("1")) == 2
     assert all(call[1] == oldest for call in notion.writes())
