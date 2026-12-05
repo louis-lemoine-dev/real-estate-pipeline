@@ -381,3 +381,27 @@ def parse_page(html: str) -> list[Listing]:
             listings.append(listing)
 
     return listings
+
+
+NO_RESULTS_TEXT = "Aucune annonce ne correspond"
+
+
+def parse_total_count(html: str) -> int | None:
+    """
+    The number of listings the site says a search holds, or None if the page
+    does not say.
+
+    The site writes it in a heading inside div.nbannonces ("781 annonces",
+    "2 annonces", with a space as thousands separator for "1 803"). A search
+    with no result has no such heading but says "Aucune annonce ne correspond
+    à vos critères", which gives 0.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    block = soup.find("div", class_="nbannonces")
+    if isinstance(block, Tag):
+        digits = "".join(c for c in block.get_text() if c.isdigit())
+        if digits:
+            return int(digits)
+    if NO_RESULTS_TEXT in html:
+        return 0
+    return None
