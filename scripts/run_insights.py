@@ -30,7 +30,8 @@ def main(arguments: list[str]) -> int:
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
     # The HTTP client logs every request URL at INFO: keep the output readable.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    for name in ("httpx", "httpx2"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
     parser = argparse.ArgumentParser(description="Make AI insights for matching listings.")
     parser.add_argument(
