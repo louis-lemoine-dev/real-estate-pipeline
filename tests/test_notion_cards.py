@@ -599,3 +599,9 @@ def test_french_numbers_and_dates():
     assert french_number(2.5, 1) == "2,5"
     assert french_date(date(2026, 8, 1)) == "1 août 2026"
     assert french_date(date(2026, 1, 15)) == "15 janv. 2026"
+
+
+def test_whole_numbers_are_rounded_not_cut():
+    result = card(make_listing(price=Decimal("99899.6")), make_insight(comparable_count=640.7))
+    assert value(result, "Prix affiché") == {"number": 99900}
+    assert value(result, "Nb ventes comparables") == {"number": 641}
