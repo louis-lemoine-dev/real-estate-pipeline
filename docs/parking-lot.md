@@ -4,6 +4,11 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 
 ## Open
 
+### New since 5 December 2026 (6.2.1, Notion client)
+- **A create that fails with an unclear error may still have made the card.** The client never repeats it; the listing is marked failed and the next run's check by ID ParuVendu must find the card before creating another (6.3). Do not skip that check.
+- **Field names are checked against the live database only by hand so far.** A test that compares the field-name constants with Notion's real fields is planned for 6.2.2.
+- **The Quartiers list is still a copy in `insights/quartiers.py`;** the sync can now read it from Notion (the connection is shared with Quartiers). Decide at 6.2.2 whether to switch.
+
 ### New since 5 December 2026 (5.4.4, end-to-end run)
 - **The neighbourhood list is a copy of Notion** (`insights/quartiers.py`). A quarter added or renamed in Notion must be copied there, or the model can only answer "unknown" for it. Phase 6 could read it from Notion instead.
 - **The run is started by hand** (`scripts/run_insights.py`). Running it after each scrape belongs to Phase 7.
