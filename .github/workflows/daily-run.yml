@@ -10,6 +10,11 @@
 # - The keys are repository secrets (Settings > Secrets and variables > Actions):
 #   DATABASE_URL, ANTHROPIC_API_KEY, NOTION_API_KEY. Only the run step receives them.
 #   The logs are public: never print the environment, never use `set -x`.
+# - Optional secret HEALTHCHECK_URL: the missed-run watchdog (healthchecks.io). Only the
+#   scheduled run checks in; the watchdog emails when no check-in arrives in time, which
+#   covers a run that never started. Without the secret the run works the same.
+# - Failure test: "Run workflow" with "break on purpose" = database or notion runs a dry
+#   run with that credential made invalid, to see the alert and the log (never writes).
 
 name: Daily run
 
@@ -26,6 +31,11 @@ on:
         description: "AI spending cap for this run, in US dollars"
         type: string
         default: "1.00"
+      break_on_purpose:
+        description: "Failure test (7.4.3): break one thing on purpose. Always a dry run"
+        type: choice
+        options: ["nothing", "database", "notion"]
+        default: "nothing"
 
 permissions:
   contents: read
@@ -81,12 +91,30 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+          # Only the scheduled run checks in with the watchdog.
+          HEALTHCHECK_URL: ${{ github.event_name == 'schedule' && secrets.HEALTHCHECK_URL || '' }}
+          BREAK_INPUT: ${{ inputs.break_on_purpose }}
           # Inputs go through the environment, never pasted into the script text.
           EVENT_NAME: ${{ github.event_name }}
           DRY_RUN_INPUT: ${{ inputs.dry_run }}
           MAX_COST_INPUT: ${{ inputs.max_cost }}
         run: |
           args=()
+          # Failure test: invalidate one credential, only ever in a dry run.
+          if [ "$EVENT_NAME" != "schedule" ] && [ "${BREAK_INPUT:-nothing}" != "nothing" ]; then
+            DRY_RUN_INPUT=true
+            case "$BREAK_INPUT" in
+              database)
+                # Same user and host, wrong password: the error then quotes the real user
+                # name, which tests that the masking holds inside an error message.
+                scheme="${DATABASE_URL%%://*}://"
+                rest="${DATABASE_URL#*://}"
+                user="${rest%%:*}"
+                export DATABASE_URL="${scheme}${user}:wrong-password@${rest#*@}"
+                ;;
+              notion) export NOTION_API_KEY="invalid-key-for-failure-test" ;;
+            esac
+          fi
           # Only the schedule, or the button with "dry run" unticked, makes a real run.
           if [ "$EVENT_NAME" != "schedule" ] && [ "$DRY_RUN_INPUT" != "false" ]; then
             args+=(--dry-run)
