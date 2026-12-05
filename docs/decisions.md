@@ -205,3 +205,13 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **Photos and cover** use the 1000 px version of the stored links, first photo as cover. They are hotlinks to ParuVendu; whether Notion keeps showing them is checked in 6.2.3.
 - **A saved copy of the real field names, types and choices backs a test,** so a renamed field or choice fails in CI instead of in a run.
 - **Insight text stays in English for now,** under French headings. Switching the insight to French is a separate Phase 5 decision (it changes the prompt; redoing the 13 insights costs about $0.31).
+
+**Notion sync, step 6.3 (design approved by Louis, 5 Dec 2026; built in `notion/sync.py`, PR #77)**
+- **One PR for 6.3.1 to 6.3.3,** as with 5.1 and 5.4: the tests are 6.3.3 and the logic is shared.
+- **Cards are matched by "ID ParuVendu" only,** never by title or link. Two cards with one ID: the oldest is updated, a warning names the others, no third is created, nothing is deleted. A card with no ID is Louis's own and is left alone. A listing already withdrawn that never had a card gets none.
+- **Statut annonce is derived from the facts:** Retirée if the listing is withdrawn, Réapparue if the card says Retirée and the listing is live again, Prix modifié if the card's price differs, otherwise the card keeps its status. Nothing is stored about the last run.
+- **Only fields that differ are sent,** after reducing both sides to plain values (Notion adds ids, plain text copies and dashes in page ids). An unchanged card costs no write.
+- **The page grows, never shrinks:** a dated line for a price change, a withdrawal or a reappearance, and a new analysis section when the insight shown on the card changes. If the section is added and the field update then fails, the next run adds the section again: a possible duplicate section was preferred to a possibly missing analysis.
+- **One listing failing never stops the run;** the next run compares again and fixes it. A schema mismatch (a renamed field or choice) stops the run before any write. Exit code 1 means it did not start, 2 means some listings failed.
+- **Deleting a card in Notion makes the next run create it again** (the run cannot see the trash). To set a listing aside, use Triage "Écarté".
+- **Written straight into the live Pipeline database, no scratch copy (Louis, 5 Dec 2026):** it is empty and separate from Biens. The first real run created the 13 cards (one first, then 12); a second run changed nothing.

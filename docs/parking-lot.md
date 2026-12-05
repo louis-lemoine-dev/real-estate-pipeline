@@ -4,6 +4,12 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 
 ## Open
 
+### New since 5 December 2026 (6.3, sync run)
+- **The sync is started by hand** (`scripts/sync_notion.py`). Running it after each scrape and insight run belongs to Phase 7.
+- **A card deleted in Notion comes back on the next run.** Use Triage "Écarté" to set a listing aside; a "hidden" rule could be added if deleting turns out to be a habit.
+- **A listing that stops matching the criteria keeps its card and is no longer updated** (only listings with a successful insight are read). Decide whether such a card should be marked, if it happens.
+- **A listing whose later insight attempts all fail keeps showing its last good insight,** because the newest `ok` insight is used.
+
 ### New since 5 December 2026 (6.2.2, card content)
 - **The insight text is English under French headings.** Decide whether to switch the insight to French (a Phase 5 prompt change; redoing the 13 insights costs about $0.31).
 - **Photos are hotlinks to ParuVendu images.** Check on the first real cards (6.2.3) that Notion keeps showing them; if not, the fallback is a link to the listing.
