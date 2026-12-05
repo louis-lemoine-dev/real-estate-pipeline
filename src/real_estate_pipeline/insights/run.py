@@ -68,9 +68,10 @@ from real_estate_pipeline.paruvendu.runner import load_stored_listings
 logger = logging.getLogger(__name__)
 
 DEFAULT_COST_LIMIT_USD = 1.00
-# A generous bound on one request's input: the 5.3.1 comparison measured about
-# 8,900 tokens for a studio with six photos.
-WORST_CASE_INPUT_TOKENS = 15_000
+# A generous bound on one request's input. The 5.3.1 comparison measured about
+# 8,900 tokens for a studio with six photos, but the first real run (5 Dec 2026)
+# saw up to 14,474 for a long description: hence 25,000.
+WORST_CASE_INPUT_TOKENS = 25_000
 
 # What happened to each matching listing.
 SKIPPED_UNCHANGED = "skipped_unchanged"  # its current insight already covers these facts

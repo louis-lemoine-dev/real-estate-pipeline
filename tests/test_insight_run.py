@@ -434,11 +434,11 @@ def test_worst_case_is_the_input_bound_plus_every_output_token():
     )
 
 
-def test_worst_case_for_sonnet_is_eleven_cents():
-    # 15,000 tokens in at $2/M plus 8,000 out at $10/M: well above the ~2.4 cents
-    # measured in 5.3.1 (about 8,900 in, 640 out), so the cap is never too loose.
-    assert WORST_CASE_INPUT_TOKENS >= 2 * 8_900 * 0.8
-    assert worst_case_call_cost("claude-sonnet-5-5") == pytest.approx(0.11)
+def test_worst_case_for_sonnet_is_thirteen_cents():
+    # 25,000 tokens in at $2/M plus 8,000 out at $10/M: well above the largest
+    # request of the first real run (14,474 in), so the cap is never too loose.
+    assert WORST_CASE_INPUT_TOKENS >= 14_474 * 1.5
+    assert worst_case_call_cost("claude-sonnet-5-5") == pytest.approx(0.13)
 
 
 def test_effort_given_to_the_run_reaches_the_request_and_the_row():
