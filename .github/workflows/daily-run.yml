@@ -4,7 +4,8 @@
 # - Every morning at 05:17 UTC (06:17 in Toulon in winter, 07:17 in summer): off-peak for
 #   ParuVendu, and an odd minute because GitHub delays runs at the top of the hour.
 # - "Run workflow" button in the Actions tab: a dry run by default (reads only, no cost).
-# - Pause: Actions tab > "Daily run" > "..." > Disable workflow (Enable to resume).
+# - Pause: Actions tab > "Daily run" > "..." > Disable workflow (Enable to resume; while
+#   disabled the button is refused too). What a run does after a pause: docs/tools-and-gotchas.md.
 #   GitHub disables schedules in a public repo after 60 days without activity.
 # - The keys are repository secrets (Settings > Secrets and variables > Actions):
 #   DATABASE_URL, ANTHROPIC_API_KEY, NOTION_API_KEY. Only the run step receives them.

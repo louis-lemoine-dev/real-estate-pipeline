@@ -21,6 +21,7 @@ from real_estate_pipeline.notion import sync as notion_sync
 from real_estate_pipeline.notion.sync import SyncItem, SyncOutcome, SyncResult
 from real_estate_pipeline.paruvendu.runner import DEFAULT_BASE_URL, ScrapeRunResult
 from real_estate_pipeline.pipeline import (
+    DATABASE_DOWN_HINT,
     INSIGHT_STAGE,
     SCRAPE_STAGE,
     STAGE_FAILED,
@@ -460,9 +461,32 @@ def test_run_daily_database_that_does_not_answer_stops_before_any_stage() -> Non
     recorder = StageRecorder([])
     result = run_daily(broken_engine(), make_anthropic_client=make_client, build_stages=recorder)
     assert result.failed
-    assert result.preflight_error.startswith("OperationalError")
+    assert result.preflight_error.startswith(DATABASE_DOWN_HINT + " Error: OperationalError")
     assert recorder.calls == []
     assert made_client == []
+
+
+def test_database_hint_tells_what_to_do_when_supabase_is_paused() -> None:
+    assert "paused" in DATABASE_DOWN_HINT
+    assert "restore it in the Supabase dashboard" in DATABASE_DOWN_HINT
+    assert "Run workflow" in DATABASE_DOWN_HINT
+
+
+def test_run_daily_missing_key_does_not_get_the_database_hint() -> None:
+    def no_key() -> Any:
+        raise ValueError("ANTHROPIC_API_KEY is not set (put it in .env)")
+
+    result = run_daily(
+        sqlite_engine(), make_anthropic_client=no_key, build_stages=StageRecorder([])
+    )
+    assert "Supabase" not in result.preflight_error
+
+
+def test_report_of_a_paused_database_shows_the_hint() -> None:
+    result = run_daily(broken_engine(), build_stages=StageRecorder([]), now=NOW)
+    report = format_daily_report(result)
+    assert f"Preflight FAILED, no stage was run: {DATABASE_DOWN_HINT}" in report
+    assert report.endswith("RESULT: FAILED (preflight)")
 
 
 def test_run_daily_fails_when_a_stage_fails() -> None:

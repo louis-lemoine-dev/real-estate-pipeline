@@ -218,6 +218,16 @@ def judge_sync_run(result: notion_sync.SyncResult) -> StageReport:
     return StageReport(notion_sync.format_report(result), tuple(warnings), error)
 
 
+# Shown first when the database check fails. After a long pause of the daily run the
+# usual cause is the free Supabase plan pausing the project (7.2.3); the raw error
+# alone does not say so.
+DATABASE_DOWN_HINT = (
+    "The database did not answer. If the Supabase project is paused (the free plan "
+    "pauses it after about a week without use), restore it in the Supabase dashboard, "
+    "then start the run again (Run workflow on GitHub)."
+)
+
+
 def check_database(engine: Engine) -> None:
     """Raise if the database does not answer (wrong URL, project paused, network down)."""
     with engine.connect() as connection:
@@ -277,6 +287,11 @@ def run_daily(
     result = DailyRunResult(dry_run=dry_run, started_at=now or datetime.now(UTC))
     try:
         check_database(engine)
+    except Exception as error:
+        logger.exception("Preflight failed: the database did not answer")
+        result.preflight_error = f"{DATABASE_DOWN_HINT} Error: {type(error).__name__}: {error}"
+        return result
+    try:
         client = None if dry_run else make_anthropic_client()
     except Exception as error:
         logger.exception("Preflight failed")
