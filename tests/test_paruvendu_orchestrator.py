@@ -54,9 +54,14 @@ def _page(count: int, cards: list[str]) -> str:
 class FakeSite:
     """Serves search pages for a fixed set of (id, price) listings."""
 
-    def __init__(self, listings: list[tuple[str, int]], hide_count: bool = False) -> None:
+    def __init__(
+        self, listings: list[tuple[str, int]], hide_count: bool = False, unparsable: int = 0
+    ) -> None:
         self.listings = sorted(listings, key=lambda item: item[1])
         self.hide_count = hide_count
+        # Listings the site counts in every search but whose card cannot be
+        # parsed (as a card with no price is skipped by the parser).
+        self.unparsable = unparsable
         self.urls: list[str] = []
 
     def __call__(self, url: str) -> str:
@@ -71,7 +76,7 @@ class FakeSite:
             response.status_code = 404
             raise requests.HTTPError("404 Client Error", response=response)
         shown = matching[(page - 1) * 30 : page * 30]
-        html = _page(len(matching), [_card(i, p) for i, p in shown])
+        html = _page(len(matching) + self.unparsable, [_card(i, p) for i, p in shown])
         return html.replace("nbannonces", "other") if self.hide_count else html
 
 
@@ -217,6 +222,25 @@ def test_a_band_reports_what_the_site_says_and_what_was_found():
     result = _scrape(site)
 
     assert BandResult(30_000, 59_999, 2, 2, 1) in result.bands
+
+
+def test_a_band_counts_only_the_listings_really_found():
+    site = FakeSite(_listings([45_000, 46_000]), unparsable=1)
+
+    result = _scrape(site)
+
+    assert BandResult(30_000, 59_999, 3, 2, 1) in result.bands
+
+
+def test_a_band_one_listing_too_full_is_split():
+    # 31 listings in the 100,000-109,999 starting band: one more than a page.
+    site = FakeSite(_listings([100_000 + 300 * n for n in range(31)]))
+
+    result = _scrape(site)
+
+    assert len(result.listings) == 31
+    assert all(band.site_count <= 30 for band in result.bands)
+    assert all(band.pages_read == 1 for band in result.bands)
 
 
 def test_requests_are_spaced_out():

@@ -387,6 +387,7 @@ def test_a_dry_run_on_an_empty_database_writes_nothing_but_reports(sqlite_engine
 
     assert result.dry_run is True
     assert (result.scraped, result.new) == (3, 3)
+    assert (result.site_total, result.requests) == (3, 7)
     assert (result.inserted, result.updated, result.marked_gone) == (0, 0, 0)
     assert _all_rows(sqlite_engine, "listings") == []
 

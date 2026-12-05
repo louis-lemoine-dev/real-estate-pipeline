@@ -164,10 +164,9 @@ def scrape_all_listings(
             by_id.setdefault(listing.id, listing)
         return {listing.id for listing in listings}
 
-    # The plain search gives the site's own total, the yardstick for coverage.
-    first_page = read(base_url)
-    site_total = count_of(first_page, base_url)
-    keep(parse_page(first_page))
+    # The plain search only gives the site's own total, the yardstick for
+    # coverage: its listings are all in the bands too.
+    site_total = count_of(read(base_url), base_url)
 
     bands: list[BandResult] = []
     queue = initial_bands()
