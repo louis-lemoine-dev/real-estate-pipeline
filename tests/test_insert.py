@@ -55,6 +55,7 @@ def _full_listing_row(row: dict) -> dict:
         "has_asterisk": False,
         "location": "Toulon",
         "amenities": [],
+        "photo_urls": [],
         "description": "desc",
     }
     unhandled = set(LISTING_COLUMNS) - set(defaults)
@@ -165,8 +166,8 @@ def sqlite_engine() -> Engine:
     """A real (in-memory) engine with a `listings` table shaped like the
     real one: all 16 Listing columns plus the two timestamps, with the
     NOT NULL boolean flags carrying a server-side default as in Postgres.
-    The only stand-in is `amenities`: SQLite has no native array type, so
-    it is JSON here. Transactions, retries and error handling are
+    The only stand-ins are `amenities` and `photo_urls`: SQLite has no
+    native array type, so they are JSON here. Transactions, retries and error handling are
     exercised for real rather than mocked away.
     """
     engine = create_engine("sqlite:///:memory:")
@@ -189,6 +190,7 @@ def sqlite_engine() -> Engine:
         Column("has_asterisk", Boolean, nullable=False, server_default="0"),
         Column("location", String, nullable=True),
         Column("amenities", JSON, nullable=True),
+        Column("photo_urls", JSON, nullable=False, server_default="[]"),
         Column("description", String, nullable=True),
         Column("first_seen_at", DateTime, nullable=False),
         Column("last_seen_at", DateTime, nullable=False),

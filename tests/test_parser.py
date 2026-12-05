@@ -18,6 +18,7 @@ from real_estate_pipeline.paruvendu.parser import (
     extract_description,
     extract_id,
     extract_location,
+    extract_photo_urls,
     extract_price,
     extract_type_rooms_surface,
     extract_url,
@@ -214,6 +215,78 @@ def test_extract_description_apartment_present():
     assert "siblas" in result.lower()
 
 
+# --- extract_photo_urls ---
+
+PHOTO_PREFIX = "https://img.paruvendu.fr/media_ext/_https_/"
+PHOTO_SUFFIX = "_rct?func=crop&w=320&gravity=auto"
+
+
+def test_extract_photo_urls_reads_the_main_photo_from_its_script():
+    """The first card of a page leaves its main <img> as a placeholder and
+    sets the real link in an inline script: that link must come first.
+    """
+    card = load_card("card_apartment.html")
+
+    urls = extract_photo_urls(card)
+
+    assert len(urls) == 3
+    assert urls[0] == (
+        PHOTO_PREFIX + "media.paruvendu.fr/dc/3f/"
+        "L21lZGlhLXBhL1dJMTcvNy83L1dJMTc3NzE5NjQ1XzEucG5nPzIwMjYwODExMTMwMjA5" + PHOTO_SUFFIX
+    )
+    assert urls[1].startswith(PHOTO_PREFIX + "media.paruvendu.fr/92/0c/")
+    assert urls[2].startswith(PHOTO_PREFIX + "media.paruvendu.fr/51/5e/")
+
+
+def test_extract_photo_urls_keeps_all_six_in_order_including_the_blurred_one():
+    card = load_card("card_maison.html")
+
+    urls = extract_photo_urls(card)
+
+    assert len(urls) == 6
+    # The site order: photos 1 to 6 (the encoded names end in "/photos/N.jpg").
+    assert [url.split("/")[6] for url in urls] == ["d9", "b6", "8a", "f6", "0d", "83"]
+    assert all(url.startswith(PHOTO_PREFIX) and url.endswith(PHOTO_SUFFIX) for url in urls)
+
+
+def _card_html(slides: str, outside: str = "") -> Tag:
+    html = (
+        '<div class="blocAnnonce">'
+        f'<div class="swiper-container-liste"><div class="swiper-wrapper">{slides}</div></div>'
+        f"{outside}</div>"
+    )
+    card = BeautifulSoup(html, "html.parser").find("div", class_="blocAnnonce")
+    assert isinstance(card, Tag)
+    return card
+
+
+def _slide(inner: str) -> str:
+    return f'<div class="swiper-slide">{inner}</div>'
+
+
+def test_extract_photo_urls_skips_placeholders_logos_and_repeats():
+    photo_1 = PHOTO_PREFIX + "x/1" + PHOTO_SUFFIX
+    photo_2 = PHOTO_PREFIX + "x/2" + PHOTO_SUFFIX
+    placeholder = "https://img.paruvendu.fr/_static_/1/communfo/img/sitemobile/transparent_1x1.png"
+    logo = PHOTO_PREFIX + "media.paruvendu.fr/logo.jpg"
+    card = _card_html(
+        _slide(f'<img src="{photo_1}"/>')
+        + _slide(f'<img src="{placeholder}"/>')
+        + _slide(f'<img src="{photo_1}"/>')
+        + _slide(f'<img src="{photo_2}"/>'),
+        outside=f'<img class="imgOffice" src="{logo}"/>',
+    )
+
+    assert extract_photo_urls(card) == [photo_1, photo_2]
+
+
+def test_extract_photo_urls_is_an_empty_list_without_a_slider():
+    card = BeautifulSoup('<div class="blocAnnonce"></div>', "html.parser").find("div")
+    assert isinstance(card, Tag)
+
+    assert extract_photo_urls(card) == []
+
+
 # --- parse_listing_card ---
 
 
@@ -235,6 +308,7 @@ def test_parse_listing_card_apartment_returns_complete_listing():
     assert listing.has_garage is True
     assert listing.has_balcon is True
     assert listing.has_ascenseur is False
+    assert len(listing.photo_urls) == 3
 
 
 def test_parse_listing_card_missing_price_returns_none():

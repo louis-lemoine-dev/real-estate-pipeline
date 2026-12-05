@@ -306,6 +306,53 @@ def extract_description(card: Tag) -> str | None:
     return text or None
 
 
+# A listing photo is served through ParuVendu's image proxy under this path.
+# Placeholders (transparent_1x1.png, novisu-320x200.jpg) live under /_static_/.
+LISTING_PHOTO_MARKER = "/media_ext/"
+# The first card of a page leaves its main <img> as a placeholder and sets the
+# real address in an inline script: imageElement.src = '<url>';
+_SCRIPT_SRC_PATTERN = re.compile(r"\.src\s*=\s*['\"]([^'\"]+)['\"]")
+
+
+def extract_photo_urls(card: Tag) -> list[str]:
+    """
+    Extract the listing's photo links, in the order the card shows them.
+
+    The first link is the main photo. Only the card's photo slider
+    (div.swiper-container-liste) is read: the seller's logo elsewhere on
+    the card also goes through the image proxy and must not be taken for
+    a photo. In each slide the <img> src is used, or, when it is a
+    placeholder, the address an inline script assigns to it. The last
+    slide is often blurred behind "Voir d'autres photos": the blur is CSS
+    only and its link is a real photo, so it is kept.
+
+    The links are kept exactly as served (320 px wide). Returns an empty
+    list when the card has no photo, never None.
+    """
+    slider = card.find("div", class_="swiper-container-liste")
+    if not isinstance(slider, Tag):
+        return []
+
+    urls: list[str] = []
+    for slide in slider.find_all("div", class_="swiper-slide"):
+        if not isinstance(slide, Tag):
+            continue
+        candidates: list[str] = []
+        image = slide.find("img")
+        if isinstance(image, Tag):
+            src = _get_attr_str(image, "src")
+            if src:
+                candidates.append(src)
+        for script in slide.find_all("script"):
+            candidates.extend(_SCRIPT_SRC_PATTERN.findall(script.get_text()))
+
+        photo = next((url for url in candidates if LISTING_PHOTO_MARKER in url), None)
+        if photo is not None and photo not in urls:
+            urls.append(photo)
+
+    return urls
+
+
 def parse_listing_card(card: Tag) -> Listing | None:
     """
     Parse a single blocAnnonce card into a Listing.
@@ -333,6 +380,7 @@ def parse_listing_card(card: Tag) -> Listing | None:
         amenities
     )
     description = extract_description(card)
+    photo_urls = extract_photo_urls(card)
 
     if listing_id is None or url is None or price is None:
         logger.warning(
@@ -360,6 +408,7 @@ def parse_listing_card(card: Tag) -> Listing | None:
         location=location,
         amenities=amenities,
         description=description,
+        photo_urls=photo_urls,
     )
 
 

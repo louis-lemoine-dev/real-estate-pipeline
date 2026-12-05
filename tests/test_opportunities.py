@@ -251,7 +251,7 @@ def test_equal_minimum_and_maximum_are_allowed():
 @pytest.fixture
 def sqlite_engine() -> Engine:
     """In-memory `listings` and `price_change_events` tables shaped like the real
-    ones. The only stand-in: `amenities` is JSON (SQLite has no arrays)."""
+    ones. The only stand-ins: `amenities` and `photo_urls` are JSON (SQLite has no arrays)."""
     engine = create_engine("sqlite:///:memory:")
     metadata = MetaData()
     Table(
@@ -272,6 +272,7 @@ def sqlite_engine() -> Engine:
         Column("has_asterisk", Boolean, nullable=False, server_default="0"),
         Column("location", String, nullable=True),
         Column("amenities", JSON, nullable=True),
+        Column("photo_urls", JSON, nullable=False, server_default="[]"),
         Column("description", String, nullable=True),
         Column("first_seen_at", DateTime, nullable=False),
         Column("last_seen_at", DateTime, nullable=False),
@@ -302,6 +303,7 @@ def test_load_live_listings_reads_the_database(sqlite_engine: Engine):
         "surface_m2": 50.0,
         "price": 100_000,
         "amenities": [],
+        "photo_urls": [],
         "first_seen_at": EARLIER,
         "last_seen_at": NOW,
         # Every row names every column: a multi-row insert takes its columns from the

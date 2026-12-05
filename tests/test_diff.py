@@ -49,6 +49,7 @@ def _full_scraped_row(row: dict) -> dict:
         "has_asterisk": False,
         "location": "Toulon",
         "amenities": [],
+        "photo_urls": [],
         "description": "desc",
     }
     unhandled = set(LISTING_COLUMNS) - set(defaults)

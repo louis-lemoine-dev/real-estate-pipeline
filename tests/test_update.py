@@ -74,6 +74,7 @@ def _full_listing_row(row: dict) -> dict:
         "has_asterisk": False,
         "location": "Toulon",
         "amenities": [],
+        "photo_urls": [],
         "description": "desc",
     }
     unhandled = set(LISTING_COLUMNS) - set(defaults)
@@ -176,8 +177,8 @@ def sqlite_engine() -> Engine:
     """Real in-memory engine with a `listings` table shaped like the real
     one (all 16 Listing columns plus the three bookkeeping dates, NOT NULL
     flags with a server default as in Postgres) and a
-    price_change_events-shaped table. The only stand-in is `amenities`:
-    SQLite has no native array type, so it is JSON here.
+    price_change_events-shaped table. The only stand-ins are `amenities` and `photo_urls`:
+    SQLite has no native array type, so they are JSON here.
     """
     engine = create_engine("sqlite:///:memory:")
     metadata = MetaData()
@@ -199,6 +200,7 @@ def sqlite_engine() -> Engine:
         Column("has_asterisk", Boolean, nullable=False, server_default="0"),
         Column("location", String, nullable=True),
         Column("amenities", JSON, nullable=True),
+        Column("photo_urls", JSON, nullable=False, server_default="[]"),
         Column("description", String, nullable=True),
         Column("first_seen_at", DateTime, nullable=False),
         Column("last_seen_at", DateTime, nullable=False),
@@ -287,6 +289,33 @@ def test_non_price_fields_are_refreshed_too(sqlite_engine: Engine):
     _run_day(_scrape(_listing("L1", 150000, "near the harbor")), sqlite_engine, NEXT_DAY)
 
     assert _row(sqlite_engine, "L1")["description"] == "near the harbor"
+    assert _events(sqlite_engine) == []
+
+
+PHOTO_A = "https://img.paruvendu.fr/media_ext/_https_/a/1?func=crop&w=320"
+PHOTO_B = "https://img.paruvendu.fr/media_ext/_https_/a/2?func=crop&w=320"
+PHOTO_C = "https://img.paruvendu.fr/media_ext/_https_/a/3?func=crop&w=320"
+
+
+def test_photo_links_are_stored_then_refreshed_in_order(sqlite_engine: Engine):
+    """New listings store their photo links in the card's order; a re-seen
+    listing gets the day's links, which is also how rows stored before the
+    column existed (empty list) fill in. A photo change is not a price
+    change, so no event is logged.
+    """
+    with_photos = {**_listing("L1", 150000), "photo_urls": [PHOTO_A, PHOTO_B]}
+    no_photos_yet = _listing("L2", 200000)
+    _run_day(_scrape(with_photos, no_photos_yet), sqlite_engine, NOW)
+
+    assert _row(sqlite_engine, "L1")["photo_urls"] == [PHOTO_A, PHOTO_B]
+    assert _row(sqlite_engine, "L2")["photo_urls"] == []
+
+    changed = {**_listing("L1", 150000), "photo_urls": [PHOTO_C, PHOTO_A]}
+    filled = {**_listing("L2", 200000), "photo_urls": [PHOTO_B]}
+    _run_day(_scrape(changed, filled), sqlite_engine, NEXT_DAY)
+
+    assert _row(sqlite_engine, "L1")["photo_urls"] == [PHOTO_C, PHOTO_A]
+    assert _row(sqlite_engine, "L2")["photo_urls"] == [PHOTO_B]
     assert _events(sqlite_engine) == []
 
 

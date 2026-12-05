@@ -325,7 +325,7 @@ EARLIER = datetime(2026, 11, 20, 9, 0, 0)
 @pytest.fixture
 def sqlite_engine() -> Engine:
     """In-memory `listings` and `price_change_events` tables shaped like the
-    real ones. The only stand-in: `amenities` is JSON (SQLite has no arrays).
+    real ones. The only stand-ins: `amenities` and `photo_urls` are JSON (SQLite has no arrays).
     """
     engine = create_engine("sqlite:///:memory:")
     metadata = MetaData()
@@ -347,6 +347,7 @@ def sqlite_engine() -> Engine:
         Column("has_asterisk", Boolean, nullable=False, server_default="0"),
         Column("location", String, nullable=True),
         Column("amenities", JSON, nullable=True),
+        Column("photo_urls", JSON, nullable=False, server_default="[]"),
         Column("description", String, nullable=True),
         Column("first_seen_at", DateTime, nullable=False),
         Column("last_seen_at", DateTime, nullable=False),
@@ -376,6 +377,7 @@ def _store(engine: Engine, *rows: dict) -> None:
         "surface_m2": 50.0,
         "price": 100000,
         "amenities": [],
+        "photo_urls": [],
         "first_seen_at": EARLIER,
         "last_seen_at": NOW,
         "delisted_at": None,

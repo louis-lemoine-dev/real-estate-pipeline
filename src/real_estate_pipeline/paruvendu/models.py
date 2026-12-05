@@ -45,6 +45,9 @@ class Listing:
     location: str | None  # Raw location text as shown on the card
     amenities: list[str]  # Raw amenity/tag list, e.g. ["Garage", "Balcon"] - kept as a catch-all
     description: str | None  # Optional description text, if present
+    # Photo links in the card's order (first = main photo), as served at 320 px
+    # wide; empty when the card has none.
+    photo_urls: list[str]
 
 
 # Every column a scrape must provide: one per Listing field, in field order.
