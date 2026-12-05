@@ -15,7 +15,8 @@ dependencies = [
     "sqlalchemy (>=2.0.52,<3.0.0)",
     "psycopg[binary] (>=3.3.4,<4.0.0)",
     "python-dotenv (>=1.2.2,<2.0.0)",
-    "streamlit (>=1.67.0,<1.68.0)"
+    "streamlit (>=1.67.0,<1.68.0)",
+    "anthropic (>=2.17.0,<3.0.0)"
 ]
 
 
