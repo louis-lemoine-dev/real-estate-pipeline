@@ -96,6 +96,40 @@ def _get_with_retry(
     )
 
 
+def _first_page(code_insee: str) -> dict:
+    """The commune's first page, with the patience the first request needs."""
+    return _get_with_retry(
+        BASE_URL,
+        params={"code_insee": code_insee, "fields": "all"},
+        timeout=FIRST_REQUEST_TIMEOUT_SECONDS,
+        max_attempts=FIRST_REQUEST_MAX_ATTEMPTS,
+    )
+
+
+def _expected_count(code_insee: str, first_page: dict) -> int:
+    if "count" not in first_page:
+        raise IncompleteFetchError(
+            f"Commune {code_insee}: the response has no 'count' field, so completeness "
+            "cannot be checked (has the API changed shape?)"
+        )
+    return int(first_page["count"])
+
+
+def fetch_mutation_count(code_insee: str) -> int:
+    """
+    How many mutations the API reports for a commune, from its first page only.
+
+    Same request as the first page of fetch_mutations (same parameters, same patience), so the
+    number is the one a full fetch would check itself against. Used by the scheduled refresh to
+    spot communes whose data changed without walking all their pages.
+
+    Raises:
+        IncompleteFetchError: if the response has no `count`.
+        requests.RequestException: if the request exhausts its retries.
+    """
+    return _expected_count(code_insee, _first_page(code_insee))
+
+
 def fetch_mutations(
     code_insee: str,
     max_pages: int | None = None,
@@ -137,18 +171,8 @@ def fetch_mutations(
             False), or the distinct mutations fetched do not match `count`.
         requests.RequestException: if a page request exhausts its retries.
     """
-    first_page = _get_with_retry(
-        BASE_URL,
-        params={"code_insee": code_insee, "fields": "all"},
-        timeout=FIRST_REQUEST_TIMEOUT_SECONDS,
-        max_attempts=FIRST_REQUEST_MAX_ATTEMPTS,
-    )
-    if "count" not in first_page:
-        raise IncompleteFetchError(
-            f"Commune {code_insee}: the response has no 'count' field, so completeness "
-            "cannot be checked (has the API changed shape?)"
-        )
-    expected_count = int(first_page["count"])
+    first_page = _first_page(code_insee)
+    expected_count = _expected_count(code_insee, first_page)
     first_page_size = len(first_page.get("results", []))
 
     if max_pages is not None:
