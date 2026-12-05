@@ -36,7 +36,7 @@ Defined once in `dvf/orchestrator.py` (`DEFAULT_COMMUNE_CODES`); the runner acce
 ## Pausing and resuming the daily run (7.2.3, checked 5 Dec 2026)
 
 - **Pause:** GitHub, Actions tab > "Daily run" (left list) > "..." (top right) > Disable workflow. **Resume:** same place, Enable workflow. Nothing is rebuilt and the secrets stay. The same switch through the API: `PUT repos/<owner>/<repo>/actions/workflows/daily-run.yml/disable` (or `/enable`); the state reads `disabled_manually`, then `active`.
-- **Pause the watchdog too:** with the daily run off, healthchecks.io gets no check-in and emails "down" after a day plus 2 hours. Pause the check there (healthchecks.io > the check > Pause) when pausing on purpose; it wakes up by itself at the next check-in.
+- **Pause the watchdog too:** with the daily run off, healthchecks.io gets no check-in and emails "down" after a day plus 2 hours. Pause the check there (healthchecks.io > the check > Pause) when pausing on purpose; a ping resumes it, so the first run back un-pauses it (unless the check's "manual resume" option is on).
 - **While paused the "Run workflow" button does not work either:** GitHub refuses it ("Cannot trigger a 'workflow_dispatch' on a disabled workflow"). Enable first, then test with a dry run.
 - **No catch-up after a resume:** missed days are not run; the next run is the next 05:17 UTC.
 - **First run back after a long pause:**
