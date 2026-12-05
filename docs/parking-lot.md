@@ -4,6 +4,12 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 
 ## Open
 
+### New since 5 December 2026 (6.3, sync run)
+- **The sync is started by hand** (`scripts/sync_notion.py`). Running it after each scrape and insight run belongs to Phase 7.
+- **A card deleted in Notion comes back on the next run.** Use Triage "Écarté" to set a listing aside; a "hidden" rule could be added if deleting turns out to be a habit.
+- **A listing that stops matching the criteria keeps its card and is no longer updated** (only listings with a successful insight are read). Decide whether such a card should be marked, if it happens.
+- **A listing whose later insight attempts all fail keeps showing its last good insight,** because the newest `ok` insight is used.
+
 ### New since 5 December 2026 (7.1, daily run)
 - **The dry run of the whole chain is partial by design:** the insight stage sees the database as before the scrape, so listings a real run would add are not shown. A full check of the chain is a real run (7.1.3).
 - **The check of the database uses one `SELECT 1`;** a paused Supabase project (free tier, about a week idle) fails there with a connection error. 7.2.3 should confirm that error is clear after a long pause.
