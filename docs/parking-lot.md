@@ -6,7 +6,7 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 
 ### New since 5 December 2026 (7.2, daily run on GitHub)
 - **No real (writing) run from GitHub yet.** Do the first one with the "Run workflow" button, box unticked, with Louis's go (7.1.3), before relying on the schedule; the schedule makes a real run from the morning after the merge.
-- **Masking inside an error message is untested:** check it with a deliberately bad key (7.4.3), and read that log.
+- **Masking of a project id inside an error message is still unexercised:** the 7.4.3 test showed the database user is plain `postgres` (no id to hide) and the error leaks nothing private; the mask step only matters if the URL ever changes to a `postgres.<id>` user.
 - **GitHub disables the schedule after 60 days without repo activity** (public repo): re-enable it in the Actions tab after a long pause (7.2.3).
 
 ### New since 5 December 2026 (6.3, sync run)
@@ -17,7 +17,7 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 ### New since 5 December 2026 (7.1, daily run)
 - **The dry run of the whole chain is partial by design:** the insight stage sees the database as before the scrape, so listings a real run would add are not shown. A full check of the chain is a real run (7.1.3).
 - **The check of the database uses one `SELECT 1`;** a paused Supabase project (free tier, about a week idle) fails there with a connection error. 7.2.3 should confirm that error is clear after a long pause.
-- **Failure alerts are only the exit code for now.** Making a failed scheduled run visible (GitHub notification, anything more direct) is 7.4.2.
+- **Failure alerts (7.4, PR #80):** GitHub's failure email works (confirmed). The missed-run watchdog needs one look after the first scheduled run: healthchecks.io must show the check as up.
 
 ### New since 5 December 2026 (6.2.2, card content)
 - **The insight text is English under French headings.** Decide whether to switch the insight to French (a Phase 5 prompt change; redoing the 13 insights costs about $0.31).
