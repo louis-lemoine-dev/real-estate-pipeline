@@ -4,6 +4,10 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 
 ## Open
 
+### New since 5 December 2026 (5.3.1, model comparison)
+- **The default model is not yet in the code.** `generate_insight` takes the model as a parameter and nothing names Sonnet 5.5 as the default; set it where the run script (after 5.3.4) calls the model.
+- **Sonnet may be generous** (27 of 39 "attractive"). Check against Louis's own judgement once real insights reach Notion.
+
 ### New since 5 December 2026 (5.4, insight storage)
 - **Nothing yet writes to `listing_insights` from a real model call.** The answer check (5.3.4) comes first; then a run script that screens listings, builds the comparables, skips unchanged ones with `needs_insight`, calls the model and saves each attempt.
 - **Old rows are never pruned.** Fine for a few dozen listings; revisit if the table grows into the thousands.
