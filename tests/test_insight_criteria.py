@@ -190,6 +190,7 @@ def test_real_cards_do_not_match():
     ("changes", "expected"),
     [
         ({"rooms": 2}, MATCH),  # a two-room search accepts a two-room flat
+        ({"rooms": 3}, NO_MATCH),  # a three-room search rejects a two-room flat
         ({"max_price_per_m2": 2999}, NO_MATCH),  # a lower ceiling rejects 3,000
         ({"commune_code": "83126"}, NO_MATCH),  # a La Seyne search rejects Toulon
         ({"property_type": "Maison"}, NO_MATCH),  # a house search rejects a flat
@@ -197,7 +198,7 @@ def test_real_cards_do_not_match():
 )
 def test_other_criteria_are_applied(changes, expected):
     criteria = dataclasses.replace(DEFAULT_CRITERIA, **changes)
-    listing = studio("A", rooms=2) if changes.get("rooms") == 2 else studio("A")
+    listing = studio("A", rooms=2) if "rooms" in changes else studio("A")
     assert outcome(listing, criteria)[0] == expected
 
 
