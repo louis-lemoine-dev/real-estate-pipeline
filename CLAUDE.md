@@ -32,7 +32,7 @@ Solo portfolio project and a real home-buying tool for the Toulon/Var area. It s
 - Never read, print or commit `.env`; never commit `.vscode/settings.json`.
 - This repo is public: no credentials, Supabase project ref, personal data or anything private in tracked files. Private notes live in `CLAUDE.local.md` (gitignored).
 - Anything that writes to Supabase (migrations, load runs, scratch scripts that write) needs Louis's go at that moment, and scratch scripts must clean up after themselves. The Supabase MCP connector is read-only.
-- Louis sets the Notion Status, Scope and Done fields himself: never change them on your own, only when he explicitly asks for named rows. Creating rows and writing page content through the MCP is allowed.
+- The Notion roadmap may be changed through the MCP (Louis, 5 Dec 2026): create rows, write page content, and set Status, Scope and the other columns. When a task is merged, set its row to Done (or a status that fits better). Done, the date, is filled by a Notion automation when Status becomes Done: never set it by hand.
 
 ## Order of work for every task (agreed with Louis, 20 Nov 2026; reordered 3 Dec 2026)
 One task = one branch = one PR, and only one branch is open at a time. Never start the next task, or open a second branch, before every step below is done.
@@ -40,7 +40,7 @@ One task = one branch = one PR, and only one branch is open at a time. Never sta
 2. **PR:** push, open the PR, wait for green checks, and summarise the diff for Louis in plain words (`/open-and-merge-pr`, which stops before the merge).
 3. **Notion write-up:** draft it in the chat, Louis approves, then write it to the page (`/notion-task-page`). It names the PR ("PR #n"), not "merged".
 4. **Notes, on the same branch:** `docs/progress.md` (what was built and learned, and that the write-up is on Notion), `docs/decisions.md` for any decision made, `docs/parking-lot.md` for anything left open or resolved. Push, and wait for green checks again.
-5. **Merge** only after Louis's explicit yes.
+5. **Merge** only after Louis's explicit yes, then set the task's roadmap row to Done (and fill Scope if empty).
 6. **Only then** propose the next task, and say in one sentence what it is.
 
 ## Keeping the context current
