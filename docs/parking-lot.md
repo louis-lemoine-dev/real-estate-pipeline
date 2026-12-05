@@ -4,10 +4,14 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 
 ## Open
 
+### New since 5 December 2026 (5.4, insight storage)
+- **Nothing yet writes to `listing_insights` from a real model call.** The answer check (5.3.4) comes first; then a run script that screens listings, builds the comparables, skips unchanged ones with `needs_insight`, calls the model and saves each attempt.
+- **Old rows are never pruned.** Fine for a few dozen listings; revisit if the table grows into the thousands.
+
 ### New since 5 December 2026 (5.1, criteria filter)
-- **Re-posts would be analysed and paid for twice.** In the real check, two pairs of matching studios share surface and price under different ids (1296447741 / 1298153823, 20 m² at 58,164 €; 1297703690 / 1297241656, 28 m² at 67,000 €). Same issue as "Duplicate and re-post listings" below (the next proposed task); certainty is impossible (Louis: two flats of one building can share area and price), so decide at 5.4 whether a likely re-post reuses an existing insight.
+- **Re-posts would be analysed and paid for twice.** In the real check, two pairs of matching studios share surface and price under different ids (1296447741 / 1298153823, 20 m² at 58,164 €; 1297703690 / 1297241656, 28 m² at 67,000 €). Same issue as "Duplicate and re-post listings" below (the next proposed task); certainty is impossible (Louis: two flats of one building can share area and price), so decide at 5.4 whether a likely re-post reuses an existing insight. **Decided at 5.4 (PR #70): for now a re-post gets its own insight (cheap); revisit when re-post detection exists.**
 - **22 live Terrain/"Vente" listings carry a price before the commune** ("(534€/m²) Toulon (83)"), so `commune_code_from_location` finds no commune for them. No apartment is affected, so the studio filter is not hurt; it matters for a land criterion and for the dashboard's commune matching. Fix in the parser (`extract_location`).
-- **The insight must follow any change to a listing, not only its price** (Louis, 5 Dec 2026), while the diff's "modified" means price only. Settle at 5.4.2.
+- **The insight must follow any change to a listing, not only its price** (Louis, 5 Dec 2026), while the diff's "modified" means price only. **Resolved at 5.4.2 (PR #70): the fingerprint covers every fact the model sees, so any change regenerates.**
 
 ### New since 4 December 2026 (4.2.9, French/English)
 - **The language dropdown is placed by CSS** (still true after 4.2.9c) (absolute position in the logo row, flags found through the list's `aria-label` and option order). A Streamlit upgrade can move or break it without any test failing; check it with the Playwright screenshots, as for the menu icons.

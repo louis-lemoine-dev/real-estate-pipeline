@@ -149,3 +149,11 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **No refusal fallback to another model for now.** A refusal is reported as it is, so the model comparison shows it; production may add it later.
 - **Cost is estimated in code from real token counts,** with a dated price table; used to guard spending in the model test, never to bill.
 - **`.env.example` holds placeholders only** (public repository rule); the Supabase project reference it carried is replaced.
+
+**AI insights, step 5.4 (decided 5 Dec 2026, built in `insights/store.py` and migration 0006, PR #70)**
+- **One row per attempt, never overwritten.** The newest `ok` row is the current insight and the older rows are its history (like the dated sections on the Notion page). Keeps the model comparison and any "why did the verdict change" question answerable.
+- **Regenerate whenever anything about the listing changes (Louis, 5 Dec 2026),** decided by a fingerprint of everything the model is told: listing facts, tidied description, photo links in order, the sales block. A new year of sales therefore regenerates every listing once (a few dozen studios, well under $1).
+- **Model, effort and prompt changes never regenerate by themselves,** and are left out of the fingerprint on purpose; `prompt_version` (a hash of the system prompt and answer shape) is stored on each row to tell old and new apart.
+- **Failed attempts are stored,** because they cost tokens and their reason is worth reading; at most 3 failed attempts per unchanged fingerprint, so a listing that is always refused cannot keep costing money.
+- **Re-posts get their own insight for now.** Reusing one would need re-post detection, which cannot be certain (Louis: two flats of one building can share area and price); that belongs to the ParuVendu coverage work.
+- **One column per Notion field,** so every insight field can be filtered in Notion (6.1.2); the figures are the code's, the judgement is the model's.
