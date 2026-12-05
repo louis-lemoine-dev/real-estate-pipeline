@@ -1,0 +1,167 @@
+{
+  "# Chambres": {
+    "type": "number"
+  },
+  "# Pièces": {
+    "type": "number"
+  },
+  "Action suggérée": {
+    "options": [
+      "Visiter",
+      "Poser des questions",
+      "Surveiller",
+      "Passer"
+    ],
+    "type": "select"
+  },
+  "Caractéristiques": {
+    "options": [
+      "Balcon",
+      "Ascenseur",
+      "Garage"
+    ],
+    "type": "multi_select"
+  },
+  "Citation quartier": {
+    "type": "rich_text"
+  },
+  "DPE": {
+    "options": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+    ],
+    "type": "select"
+  },
+  "Dernière variation": {
+    "type": "number"
+  },
+  "Démarrer le process": {
+    "type": "button"
+  },
+  "Fourchette basse": {
+    "type": "number"
+  },
+  "Fourchette haute": {
+    "type": "number"
+  },
+  "ID ParuVendu": {
+    "type": "rich_text"
+  },
+  "Insight du": {
+    "type": "date"
+  },
+  "Lien annonce": {
+    "type": "url"
+  },
+  "Localisation (Annonce)": {
+    "type": "rich_text"
+  },
+  "Modèle": {
+    "type": "rich_text"
+  },
+  "Médiane des ventes": {
+    "type": "number"
+  },
+  "Nb baisses": {
+    "type": "number"
+  },
+  "Nb ventes comparables": {
+    "type": "number"
+  },
+  "Nom": {
+    "type": "title"
+  },
+  "Notes": {
+    "type": "rich_text"
+  },
+  "Photos": {
+    "type": "files"
+  },
+  "Points faibles": {
+    "type": "rich_text"
+  },
+  "Points forts": {
+    "type": "rich_text"
+  },
+  "Prix affiché": {
+    "type": "number"
+  },
+  "Prix analysé": {
+    "type": "number"
+  },
+  "Prix au m²": {
+    "type": "formula"
+  },
+  "Prix initial": {
+    "type": "number"
+  },
+  "Quartier": {
+    "type": "relation"
+  },
+  "Raison de l'action": {
+    "type": "rich_text"
+  },
+  "Re-post possible de": {
+    "type": "relation"
+  },
+  "Retirée le": {
+    "type": "date"
+  },
+  "Statut annonce": {
+    "options": [
+      "Nouvelle",
+      "Prix modifié",
+      "Réapparue",
+      "Retirée"
+    ],
+    "type": "status"
+  },
+  "Surface": {
+    "type": "number"
+  },
+  "Terrain": {
+    "type": "number"
+  },
+  "Triage": {
+    "options": [
+      "À trier",
+      "Intéressant",
+      "Process lancé",
+      "Écarté"
+    ],
+    "type": "status"
+  },
+  "Type de bien": {
+    "options": [
+      "Studio",
+      "T2",
+      "T3",
+      "T4+",
+      "Maison"
+    ],
+    "type": "select"
+  },
+  "Verdict": {
+    "options": [
+      "Attractif",
+      "Correct",
+      "Cher",
+      "Impossible à juger"
+    ],
+    "type": "select"
+  },
+  "Vue le": {
+    "type": "date"
+  },
+  "Écart vs ventes": {
+    "type": "number"
+  },
+  "Échantillon faible": {
+    "type": "checkbox"
+  }
+}
