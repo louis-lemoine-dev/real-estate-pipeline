@@ -1,6 +1,6 @@
-"""Tests for the daily run (roadmap 7.1.1-7.1.2): order, what stops the run, the report.
+"""Tests for the daily run (roadmap 7.1.1-7.1.2, 7.2): order, what stops the run, the report.
 
-Stages are fakes, so no test touches ParuVendu, Supabase or the Anthropic API.
+Stages are fakes, so no test touches ParuVendu, Supabase, the Anthropic API or Notion.
 The database check runs against in-memory SQLite (and a path that cannot open).
 """
 
@@ -17,6 +17,8 @@ from sqlalchemy.engine import Engine
 from real_estate_pipeline import pipeline
 from real_estate_pipeline.insights import run as insight_run
 from real_estate_pipeline.insights.run import InsightRunResult, ListingOutcome
+from real_estate_pipeline.notion import sync as notion_sync
+from real_estate_pipeline.notion.sync import SyncItem, SyncOutcome, SyncResult
 from real_estate_pipeline.paruvendu.runner import DEFAULT_BASE_URL, ScrapeRunResult
 from real_estate_pipeline.pipeline import (
     INSIGHT_STAGE,
@@ -34,6 +36,7 @@ from real_estate_pipeline.pipeline import (
     daily_stages,
     format_daily_report,
     judge_insight_run,
+    judge_sync_run,
     run_daily,
     run_stages,
 )
@@ -213,6 +216,69 @@ def test_dry_run_would_send_is_ok() -> None:
     assert report.warnings == ()
 
 
+def sync_result(
+    *outcomes: str, dry_run: bool = False, warnings: tuple[str, ...] = ()
+) -> SyncResult:
+    return SyncResult(
+        dry_run=dry_run,
+        outcomes=[
+            SyncOutcome(
+                str(index), outcome, error="boom" if outcome == notion_sync.FAILED else None
+            )
+            for index, outcome in enumerate(outcomes)
+        ],
+        cards_in_notion=13,
+        warnings=list(warnings),
+    )
+
+
+# --- judge_sync_run: what a Notion sync result means for the run ---
+
+
+@pytest.mark.parametrize(
+    "outcomes",
+    [
+        (notion_sync.CREATED,),
+        (notion_sync.UPDATED,),
+        (notion_sync.UNCHANGED,),
+        (notion_sync.SKIPPED_WITHDRAWN,),
+        (notion_sync.WOULD_CREATE,),
+        (notion_sync.WOULD_UPDATE,),
+        (),
+    ],
+)
+def test_sync_without_failure_is_ok(outcomes: tuple[str, ...]) -> None:
+    report = judge_sync_run(sync_result(*outcomes))
+    assert report.error is None
+    assert report.warnings == ()
+
+
+def test_sync_where_every_listing_failed_is_a_failure() -> None:
+    report = judge_sync_run(sync_result(notion_sync.FAILED, notion_sync.FAILED))
+    assert report.error is not None
+    assert "all 2 listing(s) failed in Notion" in report.error
+    assert report.warnings == ()
+
+
+@pytest.mark.parametrize("success", [notion_sync.CREATED, notion_sync.UNCHANGED])
+def test_sync_with_some_failures_is_a_warning(success: str) -> None:
+    report = judge_sync_run(sync_result(success, notion_sync.FAILED))
+    assert report.error is None
+    assert report.warnings == ("1 listing(s) failed in Notion; the next run fixes them",)
+
+
+def test_sync_not_run_by_limit_alone_is_not_a_success() -> None:
+    report = judge_sync_run(sync_result(notion_sync.NOT_RUN_LIMIT, notion_sync.FAILED))
+    assert report.error is not None
+
+
+def test_sync_warnings_are_passed_on_and_report_is_the_sync_report() -> None:
+    result = sync_result(notion_sync.UNCHANGED, warnings=("two cards share id 1",))
+    report = judge_sync_run(result)
+    assert report.warnings == ("two cards share id 1",)
+    assert report.text == notion_sync.format_report(result)
+
+
 # --- daily_stages: the wiring to the real runners ---
 
 
@@ -227,6 +293,8 @@ def test_daily_stages_wire_the_real_runners(monkeypatch: pytest.MonkeyPatch, dry
     seen: dict[str, Any] = {}
     engine = sqlite_engine()
     client: Any = object()
+    notion_client: Any = object()
+    items = [SyncItem({"id": "1"}, {"id": 1})]
 
     def fake_run_scrape(eng: Engine, url: str, dry_run: bool = False) -> ScrapeRunResult:
         seen["scrape"] = (eng, url, dry_run)
@@ -236,13 +304,23 @@ def test_daily_stages_wire_the_real_runners(monkeypatch: pytest.MonkeyPatch, dry
         seen["insights"] = (eng, cl, kwargs)
         return insight_result(insight_run.OK)
 
+    def fake_load_items(eng: Engine) -> list[SyncItem]:
+        seen["load"] = eng
+        return items
+
+    def fake_sync_items(its: Any, cl: Any, **kwargs: Any) -> SyncResult:
+        seen["sync"] = (its, cl, kwargs)
+        return sync_result(notion_sync.UNCHANGED, dry_run=dry_run)
+
     monkeypatch.setattr(pipeline.scrape_runner, "run_scrape", fake_run_scrape)
     monkeypatch.setattr(pipeline.insight_run, "run_insights", fake_run_insights)
+    monkeypatch.setattr(pipeline.notion_sync, "load_items", fake_load_items)
+    monkeypatch.setattr(pipeline.notion_sync, "sync_items", fake_sync_items)
+    monkeypatch.setattr(pipeline.NotionClient, "from_env", classmethod(lambda cls: notion_client))
 
     stages = daily_stages(engine, client, dry_run=dry_run, cost_limit=0.5)
     assert [s.name for s in stages] == [SCRAPE_STAGE, INSIGHT_STAGE, SYNC_STAGE]
     assert [s.stops_run_on_failure for s in stages] == [True, False, False]
-    assert stages[2].run is None
 
     outcomes = run_stages(stages)
     assert seen["scrape"] == (engine, DEFAULT_BASE_URL, dry_run)
@@ -252,8 +330,44 @@ def test_daily_stages_wire_the_real_runners(monkeypatch: pytest.MonkeyPatch, dry
     assert kwargs["cost_limit"] == 0.5
     assert kwargs["model"] == pipeline.DEFAULT_MODEL
     assert kwargs["effort"] == pipeline.DEFAULT_EFFORT
+    assert seen["load"] is engine
+    its, cl, kwargs = seen["sync"]
+    assert its is items and cl is notion_client
+    assert kwargs == {"dry_run": dry_run}
     assert "Listings found on the site: 780 of the 781" in outcomes[0].report
-    assert [o.status for o in outcomes] == [STAGE_OK, STAGE_OK, STAGE_NOT_BUILT]
+    assert "unchanged: 1" in outcomes[2].report
+    assert [o.status for o in outcomes] == [STAGE_OK, STAGE_OK, STAGE_OK]
+
+
+def test_missing_notion_key_fails_only_the_sync_stage(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("NOTION_API_KEY", raising=False)
+    monkeypatch.setattr("real_estate_pipeline.notion.client.load_dotenv", lambda: None)
+    monkeypatch.setattr(
+        pipeline.scrape_runner, "run_scrape", lambda *a, **k: fake_scrape_result(False)
+    )
+    monkeypatch.setattr(
+        pipeline.insight_run, "run_insights", lambda *a, **k: insight_result(insight_run.OK)
+    )
+    monkeypatch.setattr(pipeline.notion_sync, "load_items", lambda eng: [])
+    outcomes = run_stages(daily_stages(sqlite_engine(), None, dry_run=False, cost_limit=1.0))
+    assert [o.status for o in outcomes] == [STAGE_OK, STAGE_OK, STAGE_FAILED]
+    assert "NOTION_API_KEY is not set" in outcomes[2].error
+
+
+def test_daily_stages_judge_the_sync_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        pipeline.scrape_runner, "run_scrape", lambda *a, **k: fake_scrape_result(False)
+    )
+    monkeypatch.setattr(
+        pipeline.insight_run, "run_insights", lambda *a, **k: insight_result(insight_run.OK)
+    )
+    monkeypatch.setattr(pipeline.notion_sync, "load_items", lambda eng: [])
+    monkeypatch.setattr(pipeline.NotionClient, "from_env", classmethod(lambda cls: object()))
+    monkeypatch.setattr(
+        pipeline.notion_sync, "sync_items", lambda *a, **k: sync_result(notion_sync.FAILED)
+    )
+    outcomes = run_stages(daily_stages(sqlite_engine(), None, dry_run=False, cost_limit=1.0))
+    assert outcomes[2].status == STAGE_FAILED
 
 
 def test_daily_stages_judge_the_insight_run(monkeypatch: pytest.MonkeyPatch) -> None:

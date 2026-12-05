@@ -1,15 +1,15 @@
-"""The daily run: every stage of the ParuVendu pipeline in one command (roadmap 7.1.1-7.1.2).
+"""The daily run: every stage of the ParuVendu pipeline in one command (roadmap 7.1.1-7.1.2, 7.2).
 
 The order is fixed:
 
     preflight (database answers; API key present on a real run)
     -> 1. scrape ParuVendu and bring the database up to date (Phase 3)
     -> 2. make the AI insights of the matching listings (Phase 5)
-    -> 3. Notion sync (Phase 6): an empty slot until 6.3 is built
+    -> 3. sync the listings that have an insight into the Notion Pipeline (Phase 6)
 
 This module only sequences the stages and decides what a failure means. The
-real work stays in `paruvendu.runner.run_scrape` and `insights.run.run_insights`,
-which are used unchanged.
+real work stays in `paruvendu.runner.run_scrape`, `insights.run.run_insights` and
+`notion.sync.sync_items`, which are used unchanged.
 
 **What stops the run and what does not (7.1.2):**
 
@@ -29,6 +29,10 @@ which are used unchanged.
 - A failed insight stage does not stop the Notion sync: the sync reads the
   insights already stored, so it is still useful, and an insight that was paid
   for is never lost because the sync failed (the next run sends it again).
+- The Notion sync is marked failed when it raises (Notion unreachable, a missing
+  NOTION_API_KEY, a Pipeline field that no longer matches the code: nothing is
+  written then) or when every listing it tried failed. Some failed listings
+  among successes are only a warning: the next run compares again and fixes them.
 
 The run as a whole fails (exit code 1 in `scripts/run_daily.py`) when the
 preflight or any stage failed. Warnings are printed but do not fail the run.
@@ -49,6 +53,8 @@ from sqlalchemy.engine import Engine
 
 from real_estate_pipeline.insights import run as insight_run
 from real_estate_pipeline.insights.generate import DEFAULT_EFFORT, DEFAULT_MODEL, make_client
+from real_estate_pipeline.notion import sync as notion_sync
+from real_estate_pipeline.notion.client import NotionClient
 from real_estate_pipeline.paruvendu import runner as scrape_runner
 
 logger = logging.getLogger(__name__)
@@ -58,7 +64,7 @@ STAGE_OK = "ok"
 STAGE_WARNING = "ok, with warnings"
 STAGE_FAILED = "failed"
 STAGE_NOT_RUN = "not run"  # an earlier stage that stops the run failed
-STAGE_NOT_BUILT = "not built yet"  # an empty slot (the Notion sync until 6.3)
+STAGE_NOT_BUILT = "not built yet"  # an empty slot for a stage not built yet
 _NO_TIMING = (STAGE_NOT_RUN, STAGE_NOT_BUILT)  # stages that never started
 
 SCRAPE_STAGE = "Scrape ParuVendu"
@@ -185,6 +191,33 @@ def judge_insight_run(result: insight_run.InsightRunResult) -> StageReport:
     return StageReport(insight_run.format_report(result), tuple(warnings), error)
 
 
+# Outcomes of a listing the sync handled successfully (dry-run outcomes included).
+_SYNC_SUCCESSES = (
+    notion_sync.CREATED,
+    notion_sync.UPDATED,
+    notion_sync.UNCHANGED,
+    notion_sync.SKIPPED_WITHDRAWN,
+    notion_sync.WOULD_CREATE,
+    notion_sync.WOULD_UPDATE,
+)
+
+
+def judge_sync_run(result: notion_sync.SyncResult) -> StageReport:
+    """Turn a Notion sync run into a stage report, applying the rules in the module docstring."""
+    failed = result.count(notion_sync.FAILED)
+    succeeded = sum(result.count(outcome) for outcome in _SYNC_SUCCESSES)
+    warnings = list(result.warnings)
+    error = None
+    if failed and not succeeded:
+        error = (
+            f"all {failed} listing(s) failed in Notion: check the Notion status page "
+            "and that the Pipeline database is still shared with the connection"
+        )
+    elif failed:
+        warnings.append(f"{failed} listing(s) failed in Notion; the next run fixes them")
+    return StageReport(notion_sync.format_report(result), tuple(warnings), error)
+
+
 def check_database(engine: Engine) -> None:
     """Raise if the database does not answer (wrong URL, project paused, network down)."""
     with engine.connect() as connection:
@@ -198,7 +231,7 @@ def daily_stages(
     dry_run: bool,
     cost_limit: float,
 ) -> list[Stage]:
-    """The real stages, wired to Supabase, ParuVendu and the Anthropic API."""
+    """The real stages, wired to Supabase, ParuVendu, the Anthropic API and Notion."""
 
     def scrape() -> StageReport:
         result = scrape_runner.run_scrape(engine, scrape_runner.DEFAULT_BASE_URL, dry_run=dry_run)
@@ -215,11 +248,15 @@ def daily_stages(
         )
         return judge_insight_run(result)
 
+    def sync() -> StageReport:
+        items = notion_sync.load_items(engine)
+        result = notion_sync.sync_items(items, NotionClient.from_env(), dry_run=dry_run)
+        return judge_sync_run(result)
+
     return [
         Stage(SCRAPE_STAGE, scrape, stops_run_on_failure=True),
         Stage(INSIGHT_STAGE, insights, stops_run_on_failure=False),
-        # Plugs in when the Notion sync (6.3) is built.
-        Stage(SYNC_STAGE, None, stops_run_on_failure=False),
+        Stage(SYNC_STAGE, sync, stops_run_on_failure=False),
     ]
 
 

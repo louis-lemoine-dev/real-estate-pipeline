@@ -1,17 +1,19 @@
 """
-The daily run: scrape ParuVendu, then make the AI insights, in one command (roadmap 7.1).
+The daily run: scrape ParuVendu, make the AI insights, sync Notion, in one command (7.1, 7.2).
 
 Usage:
-    poetry run python scripts/run_daily.py --dry-run   # read only: no write, no API call
+    poetry run python scripts/run_daily.py --dry-run   # read only: no write, no AI call
     poetry run python scripts/run_daily.py             # real run
 
-A real run writes to the database and calls the Anthropic API (a few cents for
-the listings that changed; capped by --max-cost). The Notion sync is an empty
-slot until it is built (6.3).
+A real run writes to the database, calls the Anthropic API (a few cents for
+the listings that changed; capped by --max-cost) and creates or updates cards in
+the Notion Pipeline. A dry run reads ParuVendu, the database and Notion, and
+writes nothing. On GitHub it runs every morning (.github/workflows/daily-run.yml).
 
 First the run checks that the database answers and, for a real run, that the
-API key is set; if not, nothing runs. A failed scrape stops the run; a failed
-insight stage does not stop the later stages. The exit code is 1 if any check
+Anthropic key is set; if not, nothing runs. The sync needs NOTION_API_KEY.
+A failed scrape stops the run; a failed insight stage does not stop the later
+stages. The exit code is 1 if any check
 or stage failed, so a scheduled run cannot fail silently. Re-running is safe.
 """
 
