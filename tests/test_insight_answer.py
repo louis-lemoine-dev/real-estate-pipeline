@@ -60,7 +60,12 @@ def answer(**changes: Any) -> dict[str, Any]:
     return {**base, **changes}
 
 
-def check(text: str | None, photos_sent: int = 3, sales: int = 40, description=DESCRIPTION):
+def check(
+    text: str | None,
+    photos_sent: int = 3,
+    sales: int = 40,
+    description: str | None = DESCRIPTION,
+):
     return check_answer(
         text,
         description=description,
@@ -181,6 +186,7 @@ def test_bad_weaknesses_are_refused_too():
         ("Mourillon", "Le Mourillon", "Mourillon"),
         ("Saint Jean du Var", "Saint-Jean-du-Var", "Studio"),
         ("saint-jéan-du-var", "Saint-Jean-du-Var", "Studio"),
+        ("Centre Ville", "Centre-Ville", "Studio"),
     ],
 )
 def test_spellings_and_aliases_map_to_the_official_name(written, official, quote):

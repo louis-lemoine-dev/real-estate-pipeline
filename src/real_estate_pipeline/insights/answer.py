@@ -18,7 +18,8 @@ What is corrected, and reported in `corrections` (Louis approved, 5 Dec 2026):
   more than it was sent in the 5.3.1 comparison);
 - a point drawn from photos when no photo was sent is removed;
 - a verdict other than "cannot_judge" on a small or empty sales sample becomes
-  "cannot_judge", as the prompt requires.
+  "cannot_judge", as the prompt requires (`low_sample` is also set when there
+  is no sale at all).
 """
 
 from __future__ import annotations
@@ -152,7 +153,7 @@ def check_answer(
     answer["photos_seen"] = photos_sent
 
     stats = context.stats
-    if (stats.low_sample or stats.sale_count == 0) and answer["verdict"] != CANNOT_JUDGE:
+    if stats.low_sample and answer["verdict"] != CANNOT_JUDGE:
         corrections.append(
             f"verdict: {answer['verdict']!r} on a small sales sample "
             f"({stats.sale_count} sales) became {CANNOT_JUDGE!r}"
