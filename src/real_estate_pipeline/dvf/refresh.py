@@ -51,6 +51,11 @@ COUNTS_TABLE = Table(
 )
 
 
+# After this many unreadable counts in a row the API is taken to be down and the run stops
+# asking (see read_counts).
+MAX_CONSECUTIVE_FAILURES = 3
+
+
 @dataclass(frozen=True)
 class CountDrop:
     code: str
@@ -108,15 +113,30 @@ def read_counts(
     codes: Sequence[str],
     fetch_count: Callable[[str], int] = fetch_mutation_count,
     pause_seconds: float = RATE_LIMIT_SECONDS,
+    max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES,
 ) -> tuple[dict[str, int], dict[str, str]]:
-    """Ask the API for each commune's count. A failure is recorded, not raised."""
+    """Ask the API for each commune's count. A failure is recorded, not raised.
+
+    After `max_consecutive_failures` failures in a row the API is taken to be down: the
+    communes not asked yet are recorded as unreadable too, without a request. (A failed
+    commune costs about six minutes of retries, so twelve of them would cost over an hour.)
+    """
     reported: dict[str, int] = {}
     unreadable: dict[str, str] = {}
+    failures_in_a_row = 0
     for index, code in enumerate(codes):
+        if failures_in_a_row >= max_consecutive_failures:
+            unreadable[code] = (
+                f"not asked: the API failed {failures_in_a_row} times in a row and is "
+                "taken to be down"
+            )
+            continue
         try:
             reported[code] = fetch_count(code)
+            failures_in_a_row = 0
             logger.info("Commune %s: the API reports %d mutations", code, reported[code])
         except Exception as error:
+            failures_in_a_row += 1
             logger.exception("Commune %s: count could not be read", code)
             text = f"{type(error).__name__}: {error}"
             unreadable[code] = text[:MAX_ERROR_CHARS]

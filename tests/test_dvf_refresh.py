@@ -184,6 +184,51 @@ def test_counts_are_read_for_each_commune_and_a_failure_is_recorded():
     assert "502 Server Error: Proxy Error" in unreadable[PRADET]
 
 
+def test_the_run_stops_asking_after_three_failures_in_a_row():
+    asked: list[str] = []
+
+    def fetch_count(code: str) -> int:
+        asked.append(code)
+        raise RuntimeError("504")
+
+    codes = list(DEFAULT_COMMUNE_CODES)
+    reported, unreadable = read_counts(codes, fetch_count, 0)
+
+    assert asked == codes[:3]
+    assert reported == {}
+    assert list(unreadable) == codes
+    assert "taken to be down" in unreadable[codes[5]]
+    assert "504" in unreadable[codes[0]]
+
+
+def test_a_success_resets_the_failure_streak():
+    asked: list[str] = []
+    results = {"a": -1, "b": -1, "c": 5, "d": -1, "e": -1, "f": 6}
+
+    def fetch_count(code: str) -> int:
+        asked.append(code)
+        if results[code] == -1:
+            raise RuntimeError("504")
+        return results[code]
+
+    reported, unreadable = read_counts(list(results), fetch_count, 0)
+
+    assert asked == list(results)
+    assert reported == {"c": 5, "f": 6}
+    assert list(unreadable) == ["a", "b", "d", "e"]
+
+
+def test_the_failure_limit_can_be_set():
+    asked: list[str] = []
+
+    def fetch_count(code: str) -> int:
+        asked.append(code)
+        raise RuntimeError("504")
+
+    read_counts([REVEST, PRADET, CARQUEIRANNE], fetch_count, 0, max_consecutive_failures=1)
+    assert asked == [REVEST]
+
+
 def test_the_pause_happens_between_communes_only():
     fetch_count = _counts(**{REVEST: 1, PRADET: 2})
     with patch("real_estate_pipeline.dvf.refresh.time.sleep") as sleep:
