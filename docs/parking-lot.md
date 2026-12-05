@@ -4,6 +4,11 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 
 ## Open
 
+### New since 5 December 2026 (6.2.2, card content)
+- **The insight text is English under French headings.** Decide whether to switch the insight to French (a Phase 5 prompt change; redoing the 13 insights costs about $0.31).
+- **Photos are hotlinks to ParuVendu images.** Check on the first real cards (6.2.3) that Notion keeps showing them; if not, the fallback is a link to the listing.
+- **The sync cannot see the "Bien" field** (Biens is not shared with it, on purpose). Nothing to do unless a task ever needs to read it.
+
 ### New since 5 December 2026 (6.2.1, Notion client)
 - **A create that fails with an unclear error may still have made the card.** The client never repeats it; the listing is marked failed and the next run's check by ID ParuVendu must find the card before creating another (6.3). Do not skip that check.
 - **Field names are checked against the live database only by hand so far.** A test that compares the field-name constants with Notion's real fields is planned for 6.2.2.
