@@ -337,9 +337,10 @@ def test_a_failed_call_is_stored_as_failed_with_its_reason() -> None:
 
 
 def test_a_failed_call_ignores_any_answer() -> None:
-    row = _ok_row(result=_result(ok=False))
+    row = _ok_row(result=_result(ok=False), answer_error="not read")
     assert row["status"] == STATUS_FAILED
     assert row["verdict"] is None
+    assert row["error"] == "API error 529: overloaded"  # the call's reason comes first
 
 
 def test_an_unreadable_answer_is_stored_as_failed() -> None:
