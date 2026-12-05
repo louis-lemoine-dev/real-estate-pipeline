@@ -4,12 +4,15 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 
 ## Open
 
+### New since 5 December 2026 (5.4.4, end-to-end run)
+- **The neighbourhood list is a copy of Notion** (`insights/quartiers.py`). A quarter added or renamed in Notion must be copied there, or the model can only answer "unknown" for it. Phase 6 could read it from Notion instead.
+- **The run is started by hand** (`scripts/run_insights.py`). Running it after each scrape belongs to Phase 7.
+- **Corrections made by the answer check are only printed,** not stored (no column). None happened in the first real run; add a column if they turn out to matter.
+
 ### New since 5 December 2026 (5.3.1, model comparison)
-- **The default model is not yet in the code.** `generate_insight` takes the model as a parameter and nothing names Sonnet 5.5 as the default; set it where the run script (after 5.3.4) calls the model.
-- **Sonnet may be generous** (27 of 39 "attractive"). Check against Louis's own judgement once real insights reach Notion.
+- **Sonnet may be generous** (27 of 39 "attractive"; 8 of 13 in the first real run, 5.4.4). Check against Louis's own judgement once real insights reach Notion.
 
 ### New since 5 December 2026 (5.4, insight storage)
-- **Nothing yet writes to `listing_insights` from a real model call.** The answer check (5.3.4) comes first; then a run script that screens listings, builds the comparables, skips unchanged ones with `needs_insight`, calls the model and saves each attempt.
 - **Old rows are never pruned.** Fine for a few dozen listings; revisit if the table grows into the thousands.
 
 ### New since 5 December 2026 (5.1, criteria filter)
@@ -87,6 +90,7 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 - FastAPI as a standalone learning project — kept as 3.1 on the Dev Roadmap, not part of this project.
 
 ## Resolved since 3 November 2026
+- **The default model was not in the code, and nothing wrote a real model answer to `listing_insights`:** Sonnet 5.5 is now `generate.DEFAULT_MODEL`, and the end-to-end run saved an insight for all 13 matching studios (5.4.4, PR #73).
 - **Only about 140 of the Toulon listings were reachable** and **"gone" included listings that only left the visible window:** the scraper now reads every priced listing by price band (780 of 781; 4.0.3, PR #63). The real run brought 63 wrongly-gone listings back. "Gone" still does not mean "sold", and the idea of checking a listing's own page before marking it gone stays open for Phase 7.
 - **The scraper had no retry and died on the 404 after the last page:** it now retries a timeout, a dropped connection or a 5xx (3 tries), and never asks for a page past the end of a band (4.0.3, PR #63).
 - **Many listings shown as live were no longer on ParuVendu** (Louis, 3 Dec 2026): refreshed on 5 Dec 2026 and now with full coverage (4.0.3). Daily runs are still Phase 7.
