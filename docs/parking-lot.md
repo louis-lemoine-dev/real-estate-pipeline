@@ -10,6 +10,11 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 - **A listing that stops matching the criteria keeps its card and is no longer updated** (only listings with a successful insight are read). Decide whether such a card should be marked, if it happens.
 - **A listing whose later insight attempts all fail keeps showing its last good insight,** because the newest `ok` insight is used.
 
+### New since 5 December 2026 (7.1, daily run)
+- **The dry run of the whole chain is partial by design:** the insight stage sees the database as before the scrape, so listings a real run would add are not shown. A full check of the chain is a real run (7.1.3).
+- **The check of the database uses one `SELECT 1`;** a paused Supabase project (free tier, about a week idle) fails there with a connection error. 7.2.3 should confirm that error is clear after a long pause.
+- **Failure alerts are only the exit code for now.** Making a failed scheduled run visible (GitHub notification, anything more direct) is 7.4.2.
+
 ### New since 5 December 2026 (6.2.2, card content)
 - **The insight text is English under French headings.** Decide whether to switch the insight to French (a Phase 5 prompt change; redoing the 13 insights costs about $0.31).
 - **Photos are hotlinks to ParuVendu images.** Check on the first real cards (6.2.3) that Notion keeps showing them; if not, the fallback is a link to the listing.

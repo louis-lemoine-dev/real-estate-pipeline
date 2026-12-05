@@ -215,3 +215,11 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **One listing failing never stops the run;** the next run compares again and fixes it. A schema mismatch (a renamed field or choice) stops the run before any write. Exit code 1 means it did not start, 2 means some listings failed.
 - **Deleting a card in Notion makes the next run create it again** (the run cannot see the trash). To set a listing aside, use Triage "Écarté".
 - **Written straight into the live Pipeline database, no scratch copy (Louis, 5 Dec 2026):** it is empty and separate from Biens. The first real run created the 13 cards (one first, then 12); a second run changed nothing.
+
+## Daily run, 7.1.1 and 7.1.2 (5 Dec 2026)
+- **One thin module, `pipeline.py`, and one script, `scripts/run_daily.py`.** It only sequences the existing runners and decides what a failure means; the scrape and the insight code are unchanged. 7.1.1 and 7.1.2 in one PR (Louis), because a daily command with no failure rules is not safe to schedule.
+- **A failed scrape stops the run; a failed insight stage does not stop the later stages.** No insights from stale data, but a sync reading already-stored insights is still useful and paid-for insights are never lost.
+- **The insight stage counts as failed when every listing sent to the model failed,** not only when it raises. That pattern means a bad key or an outage; as a warning it would look like a quiet day. Some failures among successes, or reaching the spending cap, are warnings (the next run retries).
+- **Check first, then run:** the database must answer and, on a real run, the API key must be set, before anything is read or paid for. A dry run needs no key.
+- **The Notion sync is an empty slot** (`run=None`, "not built yet") until 6.3, so the schedule can be built now without waiting.
+
