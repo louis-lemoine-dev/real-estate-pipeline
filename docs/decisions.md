@@ -161,3 +161,8 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **Failed attempts are stored,** because they cost tokens and their reason is worth reading; at most 3 failed attempts per unchanged fingerprint, so a listing that is always refused cannot keep costing money.
 - **Re-posts get their own insight for now.** Reusing one would need re-post detection, which cannot be certain (Louis: two flats of one building can share area and price); that belongs to the ParuVendu coverage work.
 - **One column per Notion field,** so every insight field can be filtered in Notion (6.1.2); the figures are the code's, the judgement is the model's.
+
+**AI insights, step 5.3.4 (decided 5 Dec 2026, built in `insights/answer.py`)**
+- **Refuse what cannot be trusted, correct what the code knows better.** A broken answer is stored as a failed attempt with its raw text; a neighbourhood, quote, photo count or thin-sample verdict that contradicts known facts is corrected and the correction reported, so one detail never wastes a paid answer.
+- **A neighbourhood needs a verifiable quote.** Without words found in the description it becomes "unknown": the Notion filter must not show areas the listing never names.
+- **The code's photo count wins** over the model's claim (Haiku over-reported in the 5.3.1 test).
