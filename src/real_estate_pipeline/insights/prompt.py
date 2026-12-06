@@ -5,9 +5,9 @@ with its figures already computed (comparables.py), the list of valid
 neighbourhoods and, when there are any, the listing photos. What it returns is
 judgement only: a verdict, strengths and weaknesses, one suggested action and
 the neighbourhood the description names. It never returns a gap, a price range
-or a suggested price: those are arithmetic and stay in code (Louis, 5 Dec 2026).
+or a suggested price: those are arithmetic and stay in code.
 
-Design decisions (Louis approved, 5 Dec 2026):
+Design decisions:
 - The description and the photos come from a stranger's listing, so the prompt
   treats them as data to read, never as instructions.
 - A strength or weakness carries its `source` (listing, sales or photos), and a

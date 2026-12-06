@@ -111,7 +111,7 @@ _NICE_STEPS = (50, 100, 125, 250, 500, 750, 1000, 1500, 2000, 2500, 5000)
 _TICKS = 5
 _WIDTH, _LEFT, _RIGHT = 620, 30, 590  # SVG units; margins keep end labels inside
 # Each row is 8 units taller than on the canvas (52, not 44), so the value labels above
-# the markers are never clipped at the top (agreed with Louis, 3 Dec 2026).
+# the markers are never clipped at the top.
 _ROW_HEIGHT, _MID, _LABEL_Y = 52, 30, 16
 
 

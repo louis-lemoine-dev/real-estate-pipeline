@@ -3,7 +3,7 @@ Monthly check: has Cerema possibly published a new DVF+ release? (roadmap 7.3)
 
 Exit code 0: nothing new. Exit code 1: the dataset changed (go and look) or the check itself
 failed (data.gouv.fr unreachable or its answer changed shape). Either way the GitHub run fails,
-so GitHub emails Louis. Reads one public page, writes nothing, needs no secret.
+so GitHub emails the repository owner. Reads one public page, writes nothing, needs no secret.
 """
 
 import sys

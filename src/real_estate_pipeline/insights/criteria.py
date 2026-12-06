@@ -1,4 +1,4 @@
-"""Louis's investment criteria (roadmap task 5.1.1).
+"""The investment criteria (roadmap task 5.1.1).
 
 The criteria decide which listings are worth an AI insight, so they are what
 keeps the cost of the Anthropic calls bounded. They change rarely, so they live
@@ -8,12 +8,12 @@ file.
 Today: a studio (an apartment with exactly one room), in Toulon, at no more than
 3,000 euros per m2. A listing at exactly the ceiling matches.
 
-**No "Toulon Centre" filter (decided by Louis on 5 Dec 2026).** Listing cards
+**No "Toulon Centre" filter.** Listing cards
 give only the commune ("Toulon (83)"). The descriptions name a real Toulon area
 in only about one listing in three (77 of the 259 stored on 5 Dec 2026), which
 is too few to filter on without silently losing most of the candidates. So the
 whole of Toulon is kept, and the area is extracted later by the AI step (5.3),
-mapped onto Louis's fixed list of neighbourhoods, for information and for
+mapped onto the owner's fixed list of neighbourhoods, for information and for
 filtering in Notion.
 """
 

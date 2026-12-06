@@ -91,8 +91,8 @@ GLOBAL_CSS = f"""
 }}
 /* Page layout from the design: content starts 34px from the top, 40px side
    margins and 22px between sections (app.py runs every page inside the container
-   keyed "page"). At most 1,360px wide: the canvas says 1,140px, widened (agreed with
-   Louis, 3 Dec 2026) so the charts use more of a wide screen. */
+   keyed "page"). At most 1,360px wide: the canvas says 1,140px, widened so the
+   charts use more of a wide screen. */
 /* Streamlit's top bar is 60px high and painted in the page colour above the content.
    Community Cloud fills it with its own buttons (Fork, GitHub, Share), so with the
    design's 34px top padding it hid the page title. The bar is made see-through and

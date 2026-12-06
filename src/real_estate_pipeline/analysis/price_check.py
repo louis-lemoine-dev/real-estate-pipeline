@@ -15,13 +15,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Literal
-
-import pandas as pd
+from typing import Literal
 
 from real_estate_pipeline.analysis.comparison import gap_percent, listing_row
 from real_estate_pipeline.analysis.listings import ListingStats
 from real_estate_pipeline.analysis.market import ComparableStats
+from real_estate_pipeline.common.numbers import optional_float
 
 Position = Literal["below", "inside", "above"]
 
@@ -84,18 +83,14 @@ def position(value: float, q25: float | None, q75: float | None) -> Position | N
     return "inside"
 
 
-def _number(value: Any) -> float | None:
-    return None if value is None or pd.isna(value) else float(value)
-
-
 def _asking_band(asking: ListingStats, commune_code: str, segment: str) -> tuple[Band, int]:
     row = listing_row(asking, commune_code, segment)
     if row is None:
         return Band(None, None, None, count=0, low_sample=True), 0
     band = Band(
-        q25=_number(row["q25_price_per_m2"]),
-        median=_number(row["median_price_per_m2"]),
-        q75=_number(row["q75_price_per_m2"]),
+        q25=optional_float(row["q25_price_per_m2"]),
+        median=optional_float(row["median_price_per_m2"]),
+        q75=optional_float(row["q75_price_per_m2"]),
         count=int(row["with_surface_count"]),
         low_sample=bool(row["low_sample"]),
     )

@@ -33,6 +33,7 @@ def parse_last_modified(dataset: dict) -> datetime:
 
 
 def fetch_dataset(url: str = DATASET_URL, timeout: float = 30) -> dict:
+    """Read the data.gouv.fr dataset record (public JSON); raise on an HTTP error."""
     response = requests.get(url, timeout=timeout)
     response.raise_for_status()
     return response.json()

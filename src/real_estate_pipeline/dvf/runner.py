@@ -121,6 +121,7 @@ def load_communes(
 
 
 def has_failures(results: Sequence[CommuneResult]) -> bool:
+    """True when any commune failed (the script then exits with code 1)."""
     return any(result.status == "failed" for result in results)
 
 
