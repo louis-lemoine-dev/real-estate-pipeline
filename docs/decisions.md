@@ -236,3 +236,13 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **A check-in failure never changes the run's result,** and the log shows only the error type, because the HTTP library's error text contains the secret address.
 - **No JSON logs.** The stage reports already carry the counts; the run's GitHub summary page (failures first) makes them findable. One reader, public repo: readable beats machine-readable.
 - **Failure tests are dry runs only:** the manual button's "break on purpose" (database or notion) forces a dry run, so a test can never write or pay.
+
+## Sales load from Cerema's files, 7.3 (6 Dec 2026)
+- **Reverses "the DVF+ API is the source".** The API (`apidf-preprod`, preprod/beta) timed out or answered 502 for half the communes in a 48-minute check, and still had no October 2026 data seven weeks after Cerema published it as files. Louis proposed loading the files twice a year instead.
+- **The file is Cerema's DVF+ CSV for region 93 (PACA), not DGFiP's raw "Demandes de valeurs foncieres" files.** The raw files have one line per parcel and no sale id. The DVF+ CSV has the same 22 fields under the same names as the API, and 99.995% of our stored sales have an exact twin in it.
+- **The key is `idmutinvar`, stored as `transactions.sale_id` (text).** `idmutation` is renumbered in every release (0 of our ids matched the file), so it cannot identify a sale across releases. `idmutinvar` is identical in the API and in the file.
+- **Migration in three steps so the daily run never breaks:** 0008 adds an empty `sale_id` and a unique index, a one-time backfill pairs each stored sale with its file twin by content, 0009 makes `sale_id` the primary key and keeps `id_mutation` as a nullable leftover (a later migration drops it).
+- **A sale is kept when any of its communes is one of ours** (49 stored sales span a neighbouring commune and one of ours and the API returned them), filed once under the first of our communes it lists. Its `commune_code` stays the first commune listed, as before.
+- **The 6 stored sales with no twin were deleted by the backfill:** the file holds their current version (land area corrected, two houses merged into one sale) or the sale left the source. This is the one place the project deletes sales, done once, by explicit approval.
+- **Loading is manual, twice a year** (`scripts/load_dvf_file.py`, after downloading the zip), because the file hosts (Box, Cerema) are not reachable from every environment and have no checksum. A monthly check of data.gouv.fr tells us when a new release exists.
+- **Side effects, accepted:** the newest quarters of each release are incomplete (Cerema says so), a release can revise earlier sales, so insights regenerate when a sale figure changes.

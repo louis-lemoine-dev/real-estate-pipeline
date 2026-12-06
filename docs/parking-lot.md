@@ -134,3 +134,6 @@ _Last updated: 5 December 2026. Items resolved since the 3 November version are 
 - **The "504 Gateway Time-out" wording in the test fakes:** corrected to 502 Proxy Error (PR #30).
 - **Roadmap housekeeping:** checked 4 Nov 2026: steps 3.3 and 3.4 and all their tasks, and 3.4.4 (Scope V1), are Done. What remains is listed under "New since 4 November".
 - **The empty `feat/dvf-load` branch:** deleted and recreated for PR #28.
+
+- **RESOLVED 6 Dec 2026: 4.2.10 (October 2026 DVF release).** Loaded from Cerema's DVF+ PACA file instead of the API (see `decisions.md`, "Sales load from Cerema's files"). The API-based count check, `dvf_commune_counts` (migration 0007, applied on Supabase) and the API client are no longer needed: dropping that table and the API code is a separate cleanup, to be done with Louis's go.
+- **Cerema file load: left open.** Whether the Box download can be automated from GitHub (untested), `idmutation` column drop (migration 0010), and what to do with a future release that revises many sales (the loader updates them, never deletes).
