@@ -15,7 +15,7 @@ Solo portfolio project and a real home-buying tool for the Toulon/Var area. It s
 - **Flag real consequences.** Louis defers to technical recommendations where he lacks experience, but engages when a decision has lasting effects (making the repo public, schema changes, anything hard to undo). Name those consequences before he decides.
 - **Honest over agreeable.** Push back, with reasons, when something looks wrong. He verifies claims and asks "why" before accepting.
 - **Teach directly** in genuinely new territory: why before how, no Socratic quizzing.
-- **Louis is a beginner.** One thing at a time: one instruction per message, at most one question, plain words, and say what each step is for. When something goes wrong, first explain in plain terms what happened and that nothing is lost, then give the one next step. Never run two tasks or two branches in parallel.
+- **Louis is a beginner.** Plain words, and say what each step is for. Ask questions whenever something is unclear (Louis wants them: they confirm Claude understood), with no limit per message. When something goes wrong, first explain in plain terms what happened and that nothing is lost, then give the next step. Parallel threads orchestrated by the project chat are welcome, one task per thread; inside a thread, give one instruction at a time.
 - **Plan across dependencies** before implementing: note which sub-tasks are parallel and which sequential.
 - When Louis must do something himself (restore the Supabase project, enter a passphrase, run a long command), state it as its own explicit numbered step, never buried in prose.
 - He writes English with occasional French: reply in the language of his message.
