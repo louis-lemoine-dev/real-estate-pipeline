@@ -254,3 +254,7 @@ _Last updated: 6 December 2026. Decisions and their reasons, so they are not re-
 - **The app deploys from a branch, so merge needs a switch.** Community Cloud follows one branch. It was deployed from `feat/public-dashboard` to test before merging, then must be switched to `main` before the branch is deleted, or the app breaks.
 - **Supabase free-plan pause:** not expected any more, because the daily GitHub run touches the database every day (Supabase pauses after about 7 days of low activity). If it ever happens, the app shows its "database is not reachable" message.
 
+## Portfolio README and license (6 Dec 2026)
+- **MIT license.** The repo is public and shown to recruiters; without a license nobody may legally reuse the code, and a missing one reads as an oversight. MIT is the common short permissive choice and takes nothing from Louis (he keeps the copyright). Louis had not met the term; it was explained in the thread and he validated the README that carries it.
+- **The README leads with decisions and results, not setup.** The reader is a recruiter: the pitch, the diagram, the choices worth defending and the numbers come before how to run it. Detail stays in `docs/`.
+- **Real screenshots of the public dashboard in `docs/images/`,** 1600 px wide PNGs (about 400 KB each), aggregates only, so no listing content is republished.

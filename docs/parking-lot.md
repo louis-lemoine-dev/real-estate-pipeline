@@ -49,6 +49,9 @@ _Last updated: 6 December 2026 (V1 review: open items regrouped by topic, finish
 - **The page check against Postgres is a scratch script** (`scratch/scratch_validate_426.py`, gitignored); worth re-running after a DVF load or a Streamlit upgrade.
 - **Listings of other types get no price statistics** (buildings, parking): belongs with building-level analysis (V2).
 
+### README
+- **The README's numbers go stale** (tests 1,652, 130,217 sales, 13 studios, 4 dashboard pages, screenshots of 6 Dec 2026): refresh them when a PR changes one of them. A script that fills them in was considered and left out as overkill.
+
 ### Later (V2 and ideas)
 - Price-change history as an investment signal; full field-level change history for listings; two-way Supabase and Notion sync (6.3.4).
 - Nationwide commune resolution via `geo.api.gouv.fr`; building and multi-unit price analysis; `price_per_terrain_m2` for land listings; the meaning of `has_asterisk`.
