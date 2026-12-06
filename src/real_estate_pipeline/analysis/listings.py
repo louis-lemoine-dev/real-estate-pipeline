@@ -34,7 +34,7 @@ from real_estate_pipeline.analysis.market import DEFAULT_MIN_SAMPLE, SEGMENTS
 from real_estate_pipeline.common.db import run_in_transaction
 from real_estate_pipeline.paruvendu.runner import load_stored_listings
 
-# The twelve communes of dvf/orchestrator.py's DEFAULT_COMMUNE_CODES, by name.
+# The twelve communes of dvf/communes.py's DEFAULT_COMMUNE_CODES, by name.
 # A test checks that the two lists cover exactly the same codes.
 COMMUNE_NAMES: dict[str, str] = {
     "83034": "Carqueiranne",

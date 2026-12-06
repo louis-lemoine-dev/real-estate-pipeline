@@ -17,7 +17,7 @@ from pathlib import Path
 from real_estate_pipeline.common.db import get_engine
 from real_estate_pipeline.dvf.backfill import apply_backfill, plan_backfill, read_stored
 from real_estate_pipeline.dvf.cerema_file import read_transactions
-from real_estate_pipeline.dvf.orchestrator import DEFAULT_COMMUNE_CODES
+from real_estate_pipeline.dvf.communes import DEFAULT_COMMUNE_CODES
 
 
 def main(arguments: list[str]) -> int:

@@ -1,9 +1,9 @@
 """
 Parser layer for the DVF+ open-data transactions.
 
-Pure functions that convert raw JSON dicts (from dvf/client.py's fetch
-layer) into structured Transaction objects. No network calls or I/O —
-these functions only transform data that's already been fetched.
+Pure functions that convert raw JSON dicts (as the DVF+ API returned them, and as
+dvf/cerema_file.py rebuilds them from the file) into structured Transaction objects.
+No network calls or I/O: these functions only transform data that's already been read.
 """
 
 from datetime import date
@@ -54,7 +54,7 @@ def parse_transaction(raw: dict) -> Transaction:
 
     Args:
         raw: A single mutation dict, as returned by
-            dvf/client.py's fetch_mutations().
+            dvf/cerema_file.py's row_to_raw().
 
     Returns:
         A parsed Transaction.
@@ -84,7 +84,7 @@ def parse_transactions(raw_list: list[dict]) -> list[Transaction]:
 
     Args:
         raw_list: The full list of mutation dicts, as returned by
-            dvf/client.py's fetch_mutations().
+            dvf/cerema_file.py's row_to_raw().
 
     Returns:
         A list of parsed Transactions, same order as input.

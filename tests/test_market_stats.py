@@ -42,9 +42,9 @@ from real_estate_pipeline.analysis.market import (
     summarize_comparables,
 )
 from real_estate_pipeline.dvf.cleaning import clean_transactions
+from real_estate_pipeline.dvf.communes import DEFAULT_COMMUNE_CODES
 from real_estate_pipeline.dvf.load import load_transactions
 from real_estate_pipeline.dvf.models import Transaction
-from real_estate_pipeline.dvf.orchestrator import DEFAULT_COMMUNE_CODES
 
 TOULON = "83137"
 HYERES = "83069"

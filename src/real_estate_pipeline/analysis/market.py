@@ -28,7 +28,7 @@ from sqlalchemy import MetaData, Table, func, select
 from sqlalchemy.engine import Connection, Engine
 
 from real_estate_pipeline.common.db import run_in_transaction
-from real_estate_pipeline.dvf.orchestrator import DEFAULT_COMMUNE_CODES
+from real_estate_pipeline.dvf.communes import DEFAULT_COMMUNE_CODES
 
 # Same inclusive floor as the cleaning layer's is_market_transaction: Cerema
 # recommends leaving mutations at 0 or 1 euro out of price analysis.
