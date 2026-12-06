@@ -11,9 +11,6 @@ on:
   schedule:
     - cron: "41 6 3 * *"
   workflow_dispatch:
-  # TEMPORARY: one real run on the PR. Remove before merge.
-  pull_request:
-    paths: [".github/workflows/dvf-release-watch.yml"]
 
 permissions:
   contents: read
