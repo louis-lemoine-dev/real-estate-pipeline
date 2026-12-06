@@ -1,13 +1,12 @@
 """
 Reader for Cerema's DVF+ open-data CSV (one file per region, e.g. R93 for PACA).
 
-The file holds the same fields as the DVF+ API, under the same names, but as text: `|`
-separated, no quoting, one row per sale, `l_codinsee` as a plain comma list. This module
-turns each row into the raw dict shape the API returns, so the existing parser
-(`parse_transaction`) is reused unchanged, and keeps only the sales of the twelve communes.
-A sale is kept when ANY commune in `l_codinsee` is one of ours (the API returned such sales
-too, e.g. a sale spanning a neighbouring commune and Toulon), and is filed once, under the first
-of our communes it lists. Its stored `commune_code` stays the first commune listed.
+The file uses Cerema's DVF+ field names, all as text: `|` separated, no quoting, one row per
+sale, `l_codinsee` as a plain comma list. This module turns each row into a typed raw dict for
+the parser (`parse_transaction`) and keeps only the sales of the twelve communes. A sale is kept
+when ANY commune in `l_codinsee` is one of ours (e.g. a sale spanning a neighbouring commune and
+Toulon), and is filed once, under the first of our communes it lists. Its stored
+`commune_code` stays the first commune listed.
 """
 
 import csv
@@ -74,7 +73,7 @@ def _count(value: str) -> int:
 
 
 def row_to_raw(row: dict[str, str]) -> dict:
-    """Convert one CSV row (all text) to the dict shape the DVF+ API returns."""
+    """Convert one CSV row (all text) to the typed raw dict that parse_transaction reads."""
     raw: dict = {name: row[name] for name in _TEXT_FIELDS}
     raw["anneemut"] = int(row["anneemut"])
     raw["valeurfonc"] = row["valeurfonc"].strip() or None

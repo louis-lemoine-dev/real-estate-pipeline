@@ -44,7 +44,13 @@ from sqlalchemy.engine import Engine
 
 from real_estate_pipeline.insights.answer import check_answer
 from real_estate_pipeline.insights.comparables import ComparableContext, comparable_contexts
-from real_estate_pipeline.insights.filter import MATCH, NO_MATCH, REVIEW, screen_listings
+from real_estate_pipeline.insights.filter import (
+    MATCH,
+    NO_MATCH,
+    REVIEW,
+    listings_for_insight,
+    screen_listings,
+)
 from real_estate_pipeline.insights.generate import (
     DEFAULT_EFFORT,
     DEFAULT_MODEL,
@@ -147,7 +153,7 @@ def select_matches(stored: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     live = stored.loc[stored["delisted_at"].isna()].copy()
     live["diff_status"] = "new"
     screened = screen_listings(live)
-    return screened, screened.loc[screened["criteria_status"] == MATCH]
+    return screened, listings_for_insight(screened)
 
 
 def process_matches(

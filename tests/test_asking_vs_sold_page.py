@@ -291,13 +291,6 @@ def _months() -> pd.DataFrame:
     return monthly_asking_vs_sold(sold, asking)
 
 
-def test_empty_months_are_the_months_with_neither_side_with_their_end():
-    empty = view.empty_months(_months())
-
-    assert [m.strftime("%Y-%m") for m in empty["month_start"]] == ["2025-11", "2026-01"]
-    assert [m.strftime("%Y-%m-%d") for m in empty["month_end"]] == ["2025-12-01", "2026-02-01"]
-
-
 def test_has_any_month_and_months_with_both():
     months = _months()
 

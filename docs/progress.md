@@ -287,6 +287,13 @@ Fully scoped in the Notion roadmap (Phase 4, Market Analysis Dashboard, is under
 - **After the merge (6 Dec 2026):** migration 0009 (applied by Louis) made `sale_id` the key, and the real load added 4,870 sales (12 of 12 communes, 0 failed, 125,347 unchanged, none altered, 15 seconds). Checked read-only: 130,217 sales, no duplicates, dates to 30 June 2026, the 2026 sales of the twelve communes equal to the file. The Notion write-up is on 7.3, 7.3.1 and 7.3.2 (Done).
 - **Cleanup (6 Dec 2026, branch `chore/remove-dvf-api-code`):** the API client and orchestrator, `scripts/load_dvf.py` and their tests are removed (`dvf/communes.py` keeps the twelve codes), and migration 0010 drops `dvf_commune_counts` and `id_mutation`.
 
+**V1 review, cleanup 1 of 3: DVF leftovers and unused code (6 Dec 2026, branch `chore/remove-dvf-leftovers`).** A review of the whole codebase before showing it to recruiters (findings: https://claude.ai/artifact/Q2j3CuWZcMpATfnehLzPmE) found one bug and some dead code.
+- **Bug fixed:** when a commune failed, the sales-load report said to re-run `scripts/load_dvf.py`, deleted in PR #84; it now gives `scripts/load_dvf_file.py <file> <codes>`, and the test that pinned the old text is corrected.
+- **Removed:** the one-time `sale_id` backfill (`dvf/backfill.py`, `scripts/backfill_sale_id.py`, its tests), which needs the `id_mutation` column that migration 0010 dropped (checked read-only on Supabase: only `sale_id` remains, `dvf_commune_counts` is gone); `is_lazyload_bloc` (never called, and its docstring contradicted the parser's own finding), `parse_transactions`, the dashboard's `empty_months` and `insert_price_change_events` (only tests used them; the price-event tests now call `write_price_change_events`, the one the pipeline uses); the unused `openpyxl` dependency; a stale TODO.
+- **Reused instead of removed:** the insight run now selects its matches with `listings_for_insight` instead of repeating the same filter.
+- DVF docstrings now describe Cerema's file, not the old API.
+- Checks: 1,760 tests pass (22 removed with the code they tested), Ruff and Pyright clean.
+
 ## Next steps
 
 1. **Claude Code setup: what is left to check** (the rest is done in practice: the Notion and read-only Supabase connections work, `CLAUDE.md` and the rules load, and `git push` needs no passphrase): run `/doctor`, and confirm that `Read(./.env)` is denied and that `gh pr merge` always asks.

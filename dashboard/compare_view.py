@@ -320,13 +320,6 @@ def window_months(sold_months: pd.DataFrame, window_start: date) -> pd.DataFrame
     return sold_months.loc[sold_months["period_start"] >= pd.Timestamp(window_start)]
 
 
-def empty_months(months: pd.DataFrame) -> pd.DataFrame:
-    """Months with neither a sold nor an asking median, with their end, for the shaded zone."""
-    empty = months.loc[months["sold_median"].isna() & months["asking_median"].isna()].copy()
-    empty["month_end"] = empty["month_start"] + pd.offsets.MonthBegin(1)
-    return empty
-
-
 def delay_zone(months: pd.DataFrame) -> tuple[pd.Timestamp, pd.Timestamp] | None:
     """The stretch after the last sold month with no data at all: DVF's publication delay.
 

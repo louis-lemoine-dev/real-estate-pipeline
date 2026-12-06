@@ -1,8 +1,8 @@
 """
 Parser layer for the DVF+ open-data transactions.
 
-Pure functions that convert raw JSON dicts (as the DVF+ API returned them, and as
-dvf/cerema_file.py rebuilds them from the file) into structured Transaction objects.
+Pure functions that convert the raw dicts dvf/cerema_file.py builds from Cerema's file
+into structured Transaction objects.
 No network calls or I/O: these functions only transform data that's already been read.
 """
 
@@ -49,8 +49,7 @@ def _derive_rooms(raw: dict) -> int | None:
 
 def parse_transaction(raw: dict) -> Transaction:
     """
-    Convert one raw DVF+ mutation dict (from the API's `results` list)
-    into a Transaction.
+    Convert one raw DVF+ mutation dict into a Transaction.
 
     Args:
         raw: A single mutation dict, as returned by
@@ -64,7 +63,7 @@ def parse_transaction(raw: dict) -> Transaction:
         date=date.fromisoformat(raw["datemut"]),
         year=raw["anneemut"],
         # valeurfonc is present on every record but null on a few ordinary sales; a missing
-        # key still raises KeyError on purpose (that would mean the API changed shape).
+        # key still raises KeyError on purpose (that would mean the file changed shape).
         price=None if raw["valeurfonc"] is None else float(raw["valeurfonc"]),
         is_vefa=raw["vefa"],
         nature_mutation_code=raw["idnatmut"],
@@ -76,17 +75,3 @@ def parse_transaction(raw: dict) -> Transaction:
         rooms=_derive_rooms(raw),
         commune_code=raw["l_codinsee"][0],
     )
-
-
-def parse_transactions(raw_list: list[dict]) -> list[Transaction]:
-    """
-    Convert a list of raw DVF+ mutation dicts into Transactions.
-
-    Args:
-        raw_list: The full list of mutation dicts, as returned by
-            dvf/cerema_file.py's row_to_raw().
-
-    Returns:
-        A list of parsed Transactions, same order as input.
-    """
-    return [parse_transaction(raw) for raw in raw_list]
