@@ -1,7 +1,7 @@
 -- 0009_make_sale_id_the_key.sql
 -- Makes transactions.sale_id the primary key, after the backfill has filled every row.
 -- id_mutation is kept as a nullable column for now (new rows from the Cerema file do not
--- carry the old numbers); a later migration drops it. Run in one transaction: it fails, and
+-- carry the old numbers). A later migration drops it. Run in one transaction: it fails, and
 -- changes nothing, if any row still has no sale_id.
 
 ALTER TABLE transactions ALTER COLUMN sale_id SET NOT NULL;
