@@ -9,7 +9,9 @@
 - Notion `alter column` drops `COMMENT` annotations: re-add field descriptions in the UI afterwards.
 
 ## Repo docs (`docs/`)
-- `progress.md` is the cumulative log, `decisions.md` holds decisions with their reasons, `parking-lot.md` open and resolved items, `tools-and-gotchas.md` reference material, `project-context.md` stable background, `git-guide.md` the git reference (the Notion copy is separate), `archive/` old material that is not a rule.
-- Update the right file at the time. A decision goes into `decisions.md` with its reason, not only into the chat.
+- `progress.md` is the cumulative log, `decisions.md` holds decisions with their reasons, `parking-lot.md` open and resolved items, `tools-and-gotchas.md` reference material, `project-context.md` stable background, `git-guide.md` the git reference (the Notion copy is separate), and the dashboard's `dashboard-*.md` and `design-system.md`.
+- Update the right file at the time, in the task's own PR. A decision goes into `decisions.md` with its reason, not only into the chat.
+- Adding a task's entry is not enough: in `progress.md` also refresh the "Last updated" date, "State in one paragraph", "Next steps" and the phase heading's status; in `parking-lot.md` move what the task settled to Resolved. Before asking for the merge, re-read those parts: they must describe `main` as it will be after the merge. (They went stale for a whole phase once, 5–6 Dec 2026, because each PR only appended.)
+- When code, a script or a table is renamed or removed, search `docs/`, `.claude/` and `CLAUDE.md` for its name in the same PR.
 - Status recaps to Louis are in plain English.
 - Auto memory (`/memory`) is a supplement, not the record. Anything durable goes into `docs/` or these rules.
