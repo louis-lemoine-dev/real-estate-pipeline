@@ -1,3 +1,7 @@
+"""Cleaning for DVF+ transactions: from parsed Transactions to a DataFrame with the derived
+columns the analysis uses (price per m², single-unit flag, market-sale flag). Nothing is dropped.
+"""
+
 import pandas as pd
 
 from real_estate_pipeline.dvf.models import Transaction

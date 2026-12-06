@@ -1,25 +1,25 @@
 # Tools, commands and gotchas
 
-_Last updated: 8 November 2026. Reference material: tooling in use, commands, and hard-won gotchas. Principles and rules are in `CLAUDE.md` and `.claude/rules/`._
+_Last updated: 6 December 2026. Reference material: tooling in use, commands, and hard-won gotchas. Principles and rules are in `CLAUDE.md` and `.claude/rules/`._
 
 ## The twelve communes (Métropole Toulon Provence Méditerranée)
 
-| Code | Commune | Sales stored (Nov 2026, API era) |
+| Code | Commune | Sales stored (6 Dec 2026, by first commune listed) |
 |---|---|---|
-| 83034 | Carqueiranne | 3,159 |
-| 83047 | La Crau | 3,843 |
-| 83062 | La Garde | 6,080 |
-| 83069 | Hyères | 18,108 |
-| 83090 | Ollioules | 3,023 |
-| 83098 | Le Pradet | 3,080 |
-| 83103 | Le Revest-les-Eaux | 773 |
-| 83126 | La Seyne-sur-Mer | 17,859 |
-| 83129 | Six-Fours-les-Plages | 13,529 |
-| 83137 | Toulon | 47,296 |
-| 83144 | La Valette-du-Var | 6,320 |
-| 83153 | Saint-Mandrier-sur-Mer | 2,499 |
+| 83034 | Carqueiranne | 3,274 |
+| 83047 | La Crau | 3,967 |
+| 83062 | La Garde | 6,271 |
+| 83069 | Hyères | 18,811 |
+| 83090 | Ollioules | 3,136 |
+| 83098 | Le Pradet | 3,184 |
+| 83103 | Le Revest-les-Eaux | 798 |
+| 83126 | La Seyne-sur-Mer | 18,587 |
+| 83129 | Six-Fours-les-Plages | 13,979 |
+| 83137 | Toulon | 49,033 |
+| 83144 | La Valette-du-Var | 6,522 |
+| 83153 | Saint-Mandrier-sur-Mer | 2,601 |
 
-Defined once in `dvf/orchestrator.py` (`DEFAULT_COMMUNE_CODES`); the runner accepts only these.
+Defined once in `dvf/communes.py` (`DEFAULT_COMMUNE_CODES`); the loader and the market queries accept only these. 54 more sales (130,217 in total) have a neighbouring commune listed first: stored, never returned.
 
 ## Commands
 

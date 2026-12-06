@@ -1,6 +1,6 @@
 # Decisions log
 
-_Last updated: 5 December 2026. Decisions and their reasons, so they are not re-litigated. Older entries keep their original wording; later evidence is added in italics. The working rules written for the claude.ai chat workflow are archived in `archive/claude-ai-working-conventions.md`; the current rules are in `CLAUDE.md` and `.claude/rules/`._
+_Last updated: 6 December 2026. Decisions and their reasons, so they are not re-litigated. Older entries keep their original wording; later evidence is added in italics, and a reversed decision says where it was reversed. The current working rules are in `CLAUDE.md` and `.claude/rules/` (the claude.ai-era conventions file was deleted in the V1 review; it is in git history)._
 
 ## Decisions log
 
@@ -29,14 +29,14 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **Shared plumbing built at the second/third use:** `get_engine()` with `pool_pre_ping`, `run_in_transaction()` retry helper. DB retry tuning (1s/2s/4s) is deliberately separate from the DVF+ API client's.
 - **Classification stays truthful; the write step decides** whether anything needs doing.
 
-**DVF fetch and data (PRs #25–#27)**
+**DVF fetch and data (PRs #25–#27)** _(the API parts are reversed: since 6 Dec 2026 sales come from Cerema's file, see "Sales load from Cerema's files")_
 - **Mutations with no price are kept** (price nullable), consistent with the cleaning rule that no rows are dropped; only a null value becomes `None`, an absent key still raises. `is_market_transaction` False for such rows means "unusable for price analysis".
 - **A commune is fetched completely or the call fails.** The page ceiling is derived from the API's `count`, not a fixed number; a hit ceiling with pages pending, a missing `count`, or a distinct-row count different from `count` raises `IncompleteFetchError`. Silent truncation is the worst failure because everything downstream (comparables for the AI step) trusts the table.
 - **No automatic re-walk of a commune on a count mismatch in V1.** A re-walk costs minutes; measure how often mismatches happen first. The loader will process one commune at a time and is repeatable. *(Measured 3–4 Nov 2026: no count mismatch in 24 full walks, so still no re-walk.)*
 - **`allow_partial=True` is the only way to get a partial fetch**, an explicit opt-in for sampling.
 - **First request: 65 s timeout, 5 attempts; later pages: 15 s, 3 attempts.** Chosen from timing tests; the explanation for the first-request slowness is unproven and the code comment says only what was observed. *(Evidence from two full loads: no commune exhausted its attempts, but Hyères needed 4 of 5; revisit before scheduling in Phase 7.)*
 
-**DVF load design (agreed by Louis on 3 Nov 2026; built in PR #28, see "DVF load as built" below)**
+**DVF load design (agreed by Louis on 3 Nov 2026; built in PR #28, see "DVF load as built" below)** _(still how the load works, except the key: `sale_id` replaced `id_mutation` on 6 Dec 2026)_
 - **One commune at a time:** fetch → parse → clean → validate → upsert in its own transaction, so a failed commune costs only itself and a re-run is safe. A mutation fetched through two communes is the same row both times (`commune_code` is `l_codinsee[0]`, not the commune queried), so the second upsert finds it unchanged.
 - **Upsert on `id_mutation`, updating an existing row only when it actually differs;** report inserted / updated / unchanged. The load never deletes a mutation.
 - **Batches of about 1,000 rows** (13 columns × 1,000 = 13,000 bind parameters, far below Postgres's limit of 65,535 per statement).

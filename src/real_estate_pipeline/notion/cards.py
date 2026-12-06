@@ -5,9 +5,9 @@ Pure functions: nothing here contacts Notion or the database. The caller reads t
 the card's pipeline-owned fields, its cover, and a dated section for the page body. Sending
 it is `notion/client.py`; choosing between creating and updating is 6.3.
 
-Design approved by Louis, 5 Dec 2026 (see `decisions.md`, "Notion sync, step 6.2.2").
+Design and its reasons: `decisions.md`, "Notion sync, step 6.2.2".
 
-**Louis's fields are never produced here:** Triage, Notes, the "Démarrer le process" button,
+**The owner's own fields are never produced here:** Triage, Notes, the "Démarrer le process" button,
 "Bien" and "Re-post possible de" are not in the result, so an update cannot overwrite them.
 "Prix au m²" is a Notion formula, so it is not sent either.
 
@@ -71,7 +71,7 @@ F_MODEL = "Modèle"
 F_INSIGHT_DATE = "Insight du"
 F_ANALYSED_PRICE = "Prix analysé"
 
-# The fields this module sends. Everything else in the database is Louis's, a Notion formula,
+# The fields this module sends. Everything else in the database is the owner's, a Notion formula,
 # a button or filled by later work, and is never sent.
 PIPELINE_FIELDS = (
     F_NAME, F_ID, F_URL, F_PRICE, F_SURFACE, F_ROOMS, F_BEDROOMS, F_TYPE, F_DPE, F_FEATURES,
@@ -160,10 +160,12 @@ def french_number(value: float, decimals: int = 0) -> str:
 
 
 def french_euros(value: float) -> str:
+    """An amount in French style: "58 164 €"."""
     return f"{french_number(value)} €"
 
 
 def french_date(value: date) -> str:
+    """A date in short French form: "5 déc. 2026"."""
     return f"{value.day} {MONTHS[value.month - 1]} {value.year}"
 
 
@@ -251,6 +253,7 @@ def points_text(points: Any) -> str:
 
 
 def photo_files(listing: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The listing's photos as Notion "files" values (external links, in the card's order)."""
     urls = _photo_links(listing)
     return [
         {
@@ -397,7 +400,7 @@ def insight_section(listing: Mapping[str, Any], insight: Mapping[str, Any]) -> l
     """A dated section for the bottom of the page: the analysis and the listing's description.
 
     New sections are added below the old ones and nothing is deleted, so the history of
-    opinions, and anything Louis writes in the page, stays.
+    opinions, and anything the owner writes in the page, stays.
     """
     when = _paris_date(insight.get("created_at"))
     surface = _number(listing.get("surface_m2"))
