@@ -15,7 +15,22 @@ dashboard sits on top of the same data, and you can try it live:
 It is a real tool I use, built solo, and a showcase of data engineering with an AI step that is
 **checked and costed**, not just called.
 
-<!-- SCREENSHOTS: replaced by real dashboard screenshots in docs/images/ -->
+<p align="center">
+  <a href="https://toulon-market.streamlit.app/?lang=en"><img src="docs/images/01-sold-prices.png" alt="Toulon Market dashboard: sold prices" width="900"></a>
+</p>
+
+## Dashboard tour
+
+Live at [toulon-market.streamlit.app](https://toulon-market.streamlit.app/?lang=en) (it sleeps after
+12 hours without a visitor: one click wakes it). Screenshots below are from 6 Dec 2026.
+
+| Asking prices | Asking versus sold |
+| --- | --- |
+| [![Asking prices](docs/images/02-asking-prices-full.png)](docs/images/02-asking-prices-full.png) | [![Asking versus sold](docs/images/03-asking-vs-sold-full.png)](docs/images/03-asking-vs-sold-full.png) |
+
+| Check a price | Same page in French |
+| --- | --- |
+| [![Check a price](docs/images/04-check-a-price-full.png)](docs/images/04-check-a-price-full.png) | [![Prix de vente](docs/images/05-sold-prices-fr.png)](docs/images/05-sold-prices-fr.png) |
 
 ## What it does
 
