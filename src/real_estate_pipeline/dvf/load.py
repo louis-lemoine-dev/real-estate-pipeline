@@ -1,7 +1,7 @@
 """Load path for cleaned DVF transactions into the `transactions` table.
 
 Takes the cleaned DataFrame for ONE commune (clean_transactions' output) and
-upserts it by id_mutation: new mutations are inserted, mutations whose stored
+upserts it by sale_id: new mutations are inserted, mutations whose stored
 row differs are updated, identical ones are left alone. Nothing is ever
 deleted.
 
@@ -47,7 +47,7 @@ COMPARISON_DECIMALS = 6
 # How many ids an error message names before it just counts the rest.
 _IDS_IN_MESSAGES = 5
 
-_VALUE_COLUMNS = tuple(column for column in TRANSACTION_COLUMNS if column != "id_mutation")
+_VALUE_COLUMNS = tuple(column for column in TRANSACTION_COLUMNS if column != "sale_id")
 _NOT_NULL_COLUMNS = tuple(
     column for column in TRANSACTION_COLUMNS if column not in NULLABLE_TRANSACTION_COLUMNS
 )
@@ -84,7 +84,7 @@ def _to_date(value: Any) -> date:
 # One converter per Transaction column. A test fails if a field is added to
 # Transaction without a converter here.
 _CONVERTERS: dict[str, Callable[[Any], Any]] = {
-    "id_mutation": _to_int,
+    "sale_id": str,
     "date": _to_date,
     "year": _to_int,
     "price": float,
@@ -114,7 +114,7 @@ def _prepare_transaction_records(cleaned: pd.DataFrame) -> list[dict[str, Any]]:
     - Keeps exactly the Transaction columns (an allow-list): the three derived
       columns the cleaning step adds can never reach the table.
     - Refuses (ValueError) a frame missing a column, with a duplicate
-      id_mutation, or with a null in a NOT NULL column.
+      sale_id, or with a null in a NOT NULL column.
     - Converts NaN to None so price and rooms become a real SQL NULL.
       Object dtype is forced first: .where() alone leaves NaN in a float64
       column (the 3.3.2 lesson).
@@ -128,19 +128,18 @@ def _prepare_transaction_records(cleaned: pd.DataFrame) -> list[dict[str, Any]]:
     require_transaction_columns(cleaned.columns, where="load_transactions")
     selected = cleaned.loc[:, list(TRANSACTION_COLUMNS)]
 
-    duplicated = selected.loc[selected["id_mutation"].duplicated(keep=False), "id_mutation"]
+    duplicated = selected.loc[selected["sale_id"].duplicated(keep=False), "sale_id"]
     if not duplicated.empty:
         raise ValueError(
-            "duplicate id_mutation in the input: "
-            f"{_ids_for_message(sorted(set(duplicated.tolist())))}"
+            f"duplicate sale_id in the input: {_ids_for_message(sorted(set(duplicated.tolist())))}"
         )
 
     null_mask = selected.loc[:, list(_NOT_NULL_COLUMNS)].isna()
     for column in _NOT_NULL_COLUMNS:
         if null_mask[column].any():
-            bad_ids = selected.loc[null_mask[column], "id_mutation"].tolist()
+            bad_ids = selected.loc[null_mask[column], "sale_id"].tolist()
             raise ValueError(
-                f"null in NOT NULL column '{column}' for id_mutation: {_ids_for_message(bad_ids)}"
+                f"null in NOT NULL column '{column}' for sale_id: {_ids_for_message(bad_ids)}"
             )
 
     prepared = selected.astype(object).where(pd.notna(selected), None)
@@ -155,7 +154,7 @@ def _prepare_transaction_records(cleaned: pd.DataFrame) -> list[dict[str, Any]]:
                 record[column] = convert(value)
             except ValueError as error:
                 raise ValueError(
-                    f"column '{column}', id_mutation {record['id_mutation']}: {error}"
+                    f"column '{column}', sale_id {record['sale_id']}: {error}"
                 ) from error
 
     return records
@@ -181,18 +180,18 @@ def _normalize(value: Any) -> Any:
 
 
 def _classify(
-    records: list[dict[str, Any]], stored: dict[int, dict[str, Any]]
+    records: list[dict[str, Any]], stored: dict[str, dict[str, Any]]
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     """Split a batch into (new, changed, unchanged) against the stored rows.
 
-    Pure, no DB access. `stored` maps id_mutation to the stored row, for the
+    Pure, no DB access. `stored` maps sale_id to the stored row, for the
     ids of this batch that already exist.
     """
     new: list[dict[str, Any]] = []
     changed: list[dict[str, Any]] = []
     unchanged: list[dict[str, Any]] = []
     for record in records:
-        existing = stored.get(record["id_mutation"])
+        existing = stored.get(record["sale_id"])
         if existing is None:
             new.append(record)
         elif any(_normalize(record[c]) != _normalize(existing[c]) for c in _VALUE_COLUMNS):
@@ -236,7 +235,7 @@ def load_transactions(
     # names as parameter names inside UPDATE ... SET.
     update_statement = (
         table.update()
-        .where(table.c.id_mutation == bindparam("b_id_mutation"))
+        .where(table.c.sale_id == bindparam("b_sale_id"))
         .values({column: bindparam(f"b_{column}") for column in _VALUE_COLUMNS})
     )
 
@@ -245,16 +244,16 @@ def load_transactions(
         inserted = updated = unchanged = 0
         for start in range(0, len(records), batch_size):
             batch = records[start : start + batch_size]
-            ids = [record["id_mutation"] for record in batch]
-            rows = connection.execute(select(table).where(table.c.id_mutation.in_(ids)))
-            stored = {row["id_mutation"]: dict(row) for row in rows.mappings()}
+            ids = [record["sale_id"] for record in batch]
+            rows = connection.execute(select(table).where(table.c.sale_id.in_(ids)))
+            stored = {row["sale_id"]: dict(row) for row in rows.mappings()}
 
             new, changed, same = _classify(batch, stored)
             if new:
                 connection.execute(table.insert(), new)
             if changed:
                 parameters = [
-                    {"b_id_mutation": r["id_mutation"], **{f"b_{c}": r[c] for c in _VALUE_COLUMNS}}
+                    {"b_sale_id": r["sale_id"], **{f"b_{c}": r[c] for c in _VALUE_COLUMNS}}
                     for r in changed
                 ]
                 connection.execute(update_statement, parameters)
@@ -270,7 +269,7 @@ def load_transactions(
             "Integrity error loading %d transactions (first ids: %s). Transaction "
             "rolled back, nothing kept. Aborting, not retrying.",
             len(records),
-            _ids_for_message([r["id_mutation"] for r in records]),
+            _ids_for_message([r["sale_id"] for r in records]),
         )
         raise
 

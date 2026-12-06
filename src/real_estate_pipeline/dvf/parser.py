@@ -60,7 +60,7 @@ def parse_transaction(raw: dict) -> Transaction:
         A parsed Transaction.
     """
     return Transaction(
-        id_mutation=raw["idmutation"],
+        sale_id=raw["idmutinvar"],
         date=date.fromisoformat(raw["datemut"]),
         year=raw["anneemut"],
         # valeurfonc is present on every record but null on a few ordinary sales; a missing

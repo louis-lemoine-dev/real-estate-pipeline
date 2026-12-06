@@ -39,7 +39,7 @@ LISTING = {
 def context(sale_count: int = 40) -> ComparableContext:
     frame = _sales_frame(
         [
-            {"id_mutation": i, "date": date(2025, 5, 1), "price": 75_000 + i, "surface_bati": 25.0}
+            {"sale_id": i, "date": date(2025, 5, 1), "price": 75_000 + i, "surface_bati": 25.0}
             for i in range(1, sale_count + 1)
         ]
     )

@@ -82,7 +82,7 @@ def frame(*rows: dict[str, Any]) -> pd.DataFrame:
 def sales(count: int = 40) -> pd.DataFrame:
     return _sales_frame(
         [
-            {"id_mutation": i, "date": date(2025, 5, 1), "price": 80_000 + i, "surface_bati": 25.0}
+            {"sale_id": i, "date": date(2025, 5, 1), "price": 80_000 + i, "surface_bati": 25.0}
             for i in range(1, count + 1)
         ]
     )

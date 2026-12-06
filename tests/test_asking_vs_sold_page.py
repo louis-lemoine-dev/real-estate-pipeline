@@ -75,7 +75,7 @@ AS_OF = _timestamp("2026-11-20 21:59")
 
 def _sales(*pairs: tuple[date, float]) -> pd.DataFrame:
     rows = [
-        {"id_mutation": i, "date": d, "price": ppm2 * 100.0, "surface_bati": 100.0}
+        {"sale_id": i, "date": d, "price": ppm2 * 100.0, "surface_bati": 100.0}
         for i, (d, ppm2) in enumerate(pairs, start=1)
     ]
     return _sales_frame(rows)

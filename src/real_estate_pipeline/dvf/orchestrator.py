@@ -58,11 +58,11 @@ def fetch_transactions(
 
     Returns:
         Parsed Transactions across all communes, deduplicated by
-        id_mutation.
+        sale_id.
     """
     codes = commune_codes if commune_codes is not None else DEFAULT_COMMUNE_CODES
 
-    seen_ids: set[int] = set()
+    seen_ids: set[str] = set()
     all_transactions: list[Transaction] = []
 
     for i, code in enumerate(codes):
@@ -73,8 +73,8 @@ def fetch_transactions(
 
         new_count = 0
         for transaction in transactions:
-            if transaction.id_mutation not in seen_ids:
-                seen_ids.add(transaction.id_mutation)
+            if transaction.sale_id not in seen_ids:
+                seen_ids.add(transaction.sale_id)
                 all_transactions.append(transaction)
                 new_count += 1
 
