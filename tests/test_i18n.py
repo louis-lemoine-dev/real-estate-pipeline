@@ -50,7 +50,6 @@ def test_core_terms_agreed_with_louis():
         "frame.nav.sold": "Prix de vente",
         "frame.nav.asking": "Prix affichés",
         "frame.nav.check": "Évaluer un prix",
-        "frame.nav.opportunities": "Opportunités",
         "sold.card.median": "Prix médian au\u00a0m²",
         "sold.card.range": "Fourchette courante (25e–75e)",
         "common.low_sample": "Échantillon faible",

@@ -45,7 +45,6 @@ def test_there_is_a_design_icon_for_every_page_keyed_by_its_file():
         "app_pages/asking_prices.py",
         "app_pages/asking_vs_sold.py",
         "app_pages/check_price.py",
-        "app_pages/opportunities.py",
     ]
 
 

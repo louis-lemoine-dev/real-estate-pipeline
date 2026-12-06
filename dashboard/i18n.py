@@ -222,12 +222,6 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Saisissez les chiffres d'un bien pour voir comment le marché l'évalue, à l'achat "
         "ou à la vente.",
     ),
-    "frame.nav.opportunities": ("Opportunities", "Opportunités"),
-    "frame.nav.opportunities.help": (
-        "Live listings ordered by how far their price per m² is below the sold median.",
-        "Les annonces en ligne, classées selon l'écart de leur prix au m² sous la médiane "
-        "des ventes.",
-    ),
     "frame.unreachable": (
         "The database is not reachable right now. If the Supabase project is paused, "
         "restore it in the Supabase dashboard, then reload this page.",
@@ -850,94 +844,5 @@ TEXTS: dict[str, tuple[str, str]] = {
         "good reasons.",
         "Absents des données : {not_in_data} {within}. Un bien peut sortir de la fourchette "
         "pour de bonnes raisons.",
-    ),
-    # Page 5, opportunities: sidebar
-    "opp.surface_from": ("Surface from (m²)", "Surface de (m²)"),
-    "opp.surface_to": ("to (m²)", "à (m²)"),
-    "opp.order": ("Order by", "Trier par"),
-    "opp.order.gap": ("Furthest below the sold median", "Le plus sous la médiane des ventes"),
-    "opp.order.price_per_m2": ("Price per m², low to high", "Prix au m², croissant"),
-    "opp.order.newest": ("Newest first", "Plus récentes d'abord"),
-    # Page 5: title, banner, panels
-    "opp.subtitle": (
-        "Live listings ordered by how far their price per m² is below the sold median for "
-        "their commune and type.",
-        "Les annonces en ligne, classées selon l'écart de leur prix au m² sous la médiane "
-        "des ventes de leur commune et de leur type.",
-    ),
-    "opp.banner": (
-        '**"Live" does not mean "still for sale".** Only about 140 Toulon results are '
-        "reachable and the list shifts between runs. A low price per m² can also reflect "
-        "condition, floor or view, which the data does not know.",
-        "**«\u00a0En ligne\u00a0» ne veut pas dire «\u00a0encore à vendre\u00a0».** Seuls environ "
-        "140 résultats pour Toulon sont accessibles et la liste change d'un passage à "
-        "l'autre. Un prix au m² bas peut aussi tenir à l'état, à l'étage ou à la vue, que "
-        "les données ignorent.",
-    ),
-    "opp.bad_range": (
-        "“Surface from” ({low} m²) is above “to” ({high} m²): no listing can match. Change "
-        "one of the two.",
-        "«\u00a0Surface de\u00a0» ({low} m²) dépasse «\u00a0à\u00a0» ({high} m²) : aucune "
-        "annonce ne peut correspondre. Modifiez l'une des deux valeurs.",
-    ),
-    "opp.how.title": ("How the order works", "Comment fonctionne le classement"),
-    "opp.how": (
-        "A plain rule: each listing's price per m² against the sold median of its commune and "
-        "type over {period}. The gap is information, not a verdict, so it carries no red or "
-        "green. The sold median covers all sizes: small flats usually sell for more per m², "
-        "so a size range narrows the listings, not the median.",
-        "Une règle simple : le prix au m² de chaque annonce comparé à la médiane des ventes "
-        "de sa commune et de son type sur {period}. L'écart est une information, pas un "
-        "verdict : il n'est ni rouge ni vert. La médiane des ventes couvre toutes les "
-        "surfaces : les petits appartements se vendent souvent plus cher au m², donc une "
-        "plage de surface réduit les annonces, pas la médiane.",
-    ),
-    "opp.later.title": ("Later", "Plus tard"),
-    "opp.later": (
-        "An AI score per listing is planned for a later phase and would appear as an extra "
-        "column here. It is not part of this version.",
-        "Un score IA par annonce est prévu pour une phase ultérieure et apparaîtrait ici "
-        "comme une colonne de plus. Il ne fait pas partie de cette version.",
-    ),
-    # Page 5: the summary line
-    "opp.range.from": ("from {low} m²", "à partir de {low} m²"),
-    "opp.range.to": ("up to {high} m²", "jusqu'à {high} m²"),
-    "opp.summary.ranked": ("{count} {place} with a surface", "{count} {place} avec surface"),
-    "opp.summary.no_surface.one": (
-        "{count} without a surface is not ranked",
-        "{count} sans surface, hors classement",
-    ),
-    "opp.summary.no_surface.many": (
-        "{count} without a surface are not ranked",
-        "{count} sans surface, hors classement",
-    ),
-    "opp.summary.outside": ("{count} outside {range}", "{count} hors de la plage {range}"),
-    "opp.summary.no_median": (
-        "No sold median for {place} in {period}, so listings are ordered by price per m².",
-        "Pas de médiane des ventes pour les {place} en {period} : les annonces sont classées "
-        "par prix au m².",
-    ),
-    "opp.summary.compared": (
-        "Compared with: sold median {median}, {place}, {period} ({sales})",
-        "Comparé à : médiane des ventes {median}, {place}, {period} ({sales})",
-    ),
-    # Page 5: the table
-    "opp.col.listing": ("Listing", "Annonce"),
-    "opp.col.surface": ("Surface", "Surface"),
-    "opp.col.price": ("Price", "Prix"),
-    "opp.col.gap": ("Vs sold median", "Écart à la médiane"),
-    "opp.col.first_seen": ("First seen", "Première vue"),
-    "opp.drops.none": ("none", "aucune"),
-    "opp.footer": (
-        "Showing {count} of {count} · each listing links to its ParuVendu page",
-        "{count} sur {count} affichées · chaque annonce renvoie à sa page ParuVendu",
-    ),
-    "opp.empty.range": (
-        "No {place} with a surface {range}.",
-        "Pas d'annonce avec surface {range} pour les {place}.",
-    ),
-    "opp.empty.no_surface": (
-        "No {place} with a surface, so none can be ranked.",
-        "Aucune annonce avec surface pour les {place} : rien à classer.",
     ),
 }

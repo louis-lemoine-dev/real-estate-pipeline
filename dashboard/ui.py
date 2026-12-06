@@ -316,7 +316,6 @@ NAV_ICONS = {
         '<rect x="5" y="3" width="14" height="18" rx="2"/>'
         '<path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>'
     ),
-    "app_pages/opportunities.py": '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
 }
 
 
