@@ -21,7 +21,7 @@ from real_estate_pipeline.dvf.cleaning import (
     to_dataframe,
 )
 from real_estate_pipeline.dvf.models import Transaction
-from real_estate_pipeline.dvf.parser import parse_transactions
+from real_estate_pipeline.dvf.parser import parse_transaction
 
 FIXTURES_PATH = Path(__file__).parent / "fixtures" / "dvf_mutations.json"
 
@@ -30,7 +30,7 @@ FIXTURES_PATH = Path(__file__).parent / "fixtures" / "dvf_mutations.json"
 def transactions() -> list[Transaction]:
     with open(FIXTURES_PATH, encoding="utf-8") as f:
         raw_mutations = json.load(f)
-    return parse_transactions(list(raw_mutations.values()))
+    return [parse_transaction(raw) for raw in raw_mutations.values()]
 
 
 @pytest.fixture(scope="module")

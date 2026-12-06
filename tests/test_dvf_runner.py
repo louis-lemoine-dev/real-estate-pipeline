@@ -327,7 +327,10 @@ def test_the_report_has_a_line_per_commune_correct_totals_and_the_rerun_hint():
         "Total: 2 loaded, 1 skipped, 1 failed | 15 fetched, 12 inserted, 1 updated, 2 unchanged"
         in report
     )
-    assert "Re-run the failed communes with: poetry run python scripts/load_dvf.py 83034" in report
+    assert (
+        "Re-run the failed communes with: poetry run python scripts/load_dvf_file.py <file> 83034"
+        in report
+    )
 
 
 def test_a_clean_report_has_no_rerun_hint():

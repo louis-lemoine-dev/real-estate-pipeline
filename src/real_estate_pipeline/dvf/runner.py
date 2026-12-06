@@ -153,6 +153,6 @@ def format_report(results: Sequence[CommuneResult]) -> str:
     if failed_codes:
         lines.append(
             "Re-run the failed communes with: "
-            f"poetry run python scripts/load_dvf.py {' '.join(failed_codes)}"
+            f"poetry run python scripts/load_dvf_file.py <file> {' '.join(failed_codes)}"
         )
     return "\n".join(lines)

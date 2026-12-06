@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from real_estate_pipeline.dvf.parser import parse_transaction, parse_transactions
+from real_estate_pipeline.dvf.parser import parse_transaction
 
 FIXTURES_PATH = Path(__file__).parent / "fixtures" / "dvf_mutations.json"
 
@@ -98,11 +98,3 @@ def test_vefa_sale(mutations):
     assert transaction.rooms == 1
     assert transaction.nature_mutation_code == 2
     assert transaction.nature_mutation_label == "Vente en l'état futur d'achèvement"
-
-
-def test_parse_transactions_returns_all_in_order(mutations):
-    raw_list = list(mutations.values())
-    transactions = parse_transactions(raw_list)
-
-    assert len(transactions) == len(raw_list)
-    assert [t.sale_id for t in transactions] == [raw["idmutinvar"] for raw in raw_list]
