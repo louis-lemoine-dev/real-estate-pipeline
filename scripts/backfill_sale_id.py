@@ -4,6 +4,7 @@ Fill transactions.sale_id for the rows loaded from the API, using Cerema's file.
 Usage:
     poetry run python scripts/backfill_sale_id.py PATH            # report only, writes nothing
     poetry run python scripts/backfill_sale_id.py PATH --apply    # write (needs Louis's go)
+    ... --apply --delete-unmatched   # also delete stored rows with no twin in the file
 
 Run after migration 0008, before 0009. Pairs each stored row with the file sale that has
 exactly the same content, and lists the stored rows that have no twin.
@@ -23,6 +24,7 @@ def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Backfill transactions.sale_id")
     parser.add_argument("path", type=Path)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--delete-unmatched", action="store_true")
     args = parser.parse_args(arguments)
 
     by_commune = read_transactions(args.path, DEFAULT_COMMUNE_CODES)
@@ -40,7 +42,7 @@ def main(arguments: list[str]) -> int:
     if not args.apply:
         print("Report only: nothing written.")
         return 0
-    print(f"Updated {apply_backfill(engine, plan)} rows.")
+    print(f"Updated {apply_backfill(engine, plan, args.delete_unmatched)} rows.")
     return 0
 
 

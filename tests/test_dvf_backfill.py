@@ -143,3 +143,16 @@ def test_apply_refuses_to_overwrite():
         apply_backfill(engine, plan)
     with engine.connect() as c:
         assert c.execute(text("SELECT sale_id FROM transactions")).scalar() == "old"
+
+
+def test_unmatched_rows_block_apply_unless_deleting_them():
+    engine = _engine()
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO transactions (id_mutation, price) VALUES (7, 1), (8, 2)"))
+    plan = plan_backfill(read_stored(engine.connect()), [])
+    assert len(plan.unmatched) == 2
+    with pytest.raises(RuntimeError, match="no twin"):
+        apply_backfill(engine, plan)
+    apply_backfill(engine, plan, delete_unmatched=True)
+    with engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM transactions")).scalar() == 0

@@ -90,8 +90,16 @@ def read_stored(connection: Connection) -> list[dict]:
     return [dict(row._mapping) for row in rows]
 
 
-def apply_backfill(engine: Engine, plan: BackfillPlan) -> int:
-    """Write the planned sale_ids in ONE transaction; refuses to overwrite an existing one."""
+def apply_backfill(engine: Engine, plan: BackfillPlan, delete_unmatched: bool = False) -> int:
+    """Write the planned sale_ids in ONE transaction; refuses to overwrite an existing one.
+
+    With delete_unmatched, the stored rows that have no twin in the file are deleted in the same
+    transaction (they are sales the source has since corrected or dropped: the file holds the
+    current version). Without it, any unmatched row makes this refuse, because migration 0009
+    needs every row to have a sale_id.
+    """
+    if plan.unmatched and not delete_unmatched:
+        raise RuntimeError(f"{len(plan.unmatched)} stored rows have no twin: pass delete_unmatched")
 
     def operation(connection: Connection) -> int:
         updated = 0
@@ -106,6 +114,13 @@ def apply_backfill(engine: Engine, plan: BackfillPlan) -> int:
             updated += result.rowcount
         if updated != len(plan.matches):
             raise RuntimeError(f"expected {len(plan.matches)} updates, made {updated}")
+        for row in plan.unmatched if delete_unmatched else []:
+            deleted = connection.execute(
+                text("DELETE FROM transactions WHERE id_mutation = :i AND sale_id IS NULL"),
+                {"i": row["id_mutation"]},
+            )
+            if deleted.rowcount != 1:
+                raise RuntimeError(f"could not delete row {row['id_mutation']}")
         return updated
 
     return run_in_transaction(engine, operation)
