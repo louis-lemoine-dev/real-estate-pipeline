@@ -2,6 +2,8 @@
 
 What the dashboard is for, the questions it answers, and the pages that follow. This is the brief for the design system (4.2.2) and for Claude Design (4.2.3). Technology: Streamlit (see `decisions.md`, "Dashboard, step 4.2").
 
+**Amendment, 6 Dec 2026.** The public deploy removed view 5, Opportunities (Notion lists the listings better, and a public page should not republish ParuVendu listings): four views remain. See `decisions.md`, "Public dashboard hosting".
+
 **Amendment, 1 Dec 2026.** Louis's brainstorming notes added five use cases and so two more views (4. Check a price, 5. Opportunities). The first three pages are unchanged. The AI score is left for later (Phase 5). The "negotiation margin" is not measured: the dashboard shows the gap between typical asking and typical sold prices, labelled "asking above sold". All five views are designed together in 4.2.3; they are built in stages (see "Build order").
 
 ## Who it serves

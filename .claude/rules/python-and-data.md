@@ -15,7 +15,7 @@ paths:
 - Never send raw SQL containing a literal `%` through pandas under psycopg: use `text()` or a SQLAlchemy select.
 
 ## Schema and types
-- Migrations are numbered files in `db/migrations/`, applied with `poetry run python scripts/apply_migration.py db/migrations/<file>.sql`, never from the Supabase dashboard. The script splits on every `;`, so no semicolon inside a migration comment (a `;` at the very end of a comment line is harmless). Row-level security is on with no policies; the Data API is disabled.
+- Migrations are numbered files in `db/migrations/`, applied with `poetry run python scripts/apply_migration.py db/migrations/<file>.sql`, never from the Supabase dashboard. The script splits on every `;`, so no semicolon inside a migration comment (a `;` at the very end of a comment line is harmless). Row-level security is on; the only policies are the read-only ones for the dashboard login `dashboard_reader` (0011). The Data API is disabled.
 - Every type traces back to the real source of the field. `numeric` for money and surfaces (avoids rounding drift), except ParuVendu `price` and the price-event columns, which are `integer` (whole euros at the source); `text` for identifiers that merely look numeric; `bigint` for `transactions.id_mutation`.
 - A NOT NULL on a source-derived column is a claim about the source: check it against the full dataset, not a 200-row sample (the null-price lesson).
 - The `transactions` table stores only the 13 source fields. Derived values (`price_per_m2`, `is_single_residential_unit`, `is_market_transaction`) are computed in SQL by the consumers.
