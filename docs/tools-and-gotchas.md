@@ -4,7 +4,7 @@ _Last updated: 8 November 2026. Reference material: tooling in use, commands, an
 
 ## The twelve communes (Métropole Toulon Provence Méditerranée)
 
-| Code | Commune | API count |
+| Code | Commune | Sales stored (Nov 2026, API era) |
 |---|---|---|
 | 83034 | Carqueiranne | 3,159 |
 | 83047 | La Crau | 3,843 |
@@ -24,7 +24,7 @@ Defined once in `dvf/orchestrator.py` (`DEFAULT_COMMUNE_CODES`); the runner acce
 ## Commands
 
 - Checks, all three before every PR: `poetry run pytest`, `poetry run ruff check .`, and project-wide `poetry run pyright` (matches CI; a scoped run hides errors). Ruff: line length 100, rules E/F/I/UP/B/SIM, target py312.
-- Load DVF into Supabase: `poetry run python scripts/load_dvf.py [commune codes]` (no codes = all twelve; about 75 minutes; use `caffeinate -i` so the Mac does not sleep). Safe to re-run: unchanged rows are left alone.
+- Load DVF into Supabase from Cerema's file: `poetry run python scripts/load_dvf_file.py <zip> [commune codes] [--dry-run]` (about 15 seconds; see "Loading DVF from Cerema's file" below). Safe to re-run: unchanged rows are left alone.
 - Scrape ParuVendu into Supabase (all of Toulon, by price band): `poetry run python scripts/scrape_paruvendu.py [--dry-run]`. The real run writes to the database (ask Louis first); `--dry-run` writes nothing. Safe to re-run. About 53 requests, 2 minutes. It refuses to write below 85% of the site's own total.
 - Apply a migration: `poetry run python scripts/apply_migration.py db/migrations/<file>.sql`. The script splits the file on every `;`, so a semicolon inside a migration comment can break it (a `;` at the very end of a comment line is harmless).
 - Scratch scripts: `scratch/scratch_*.py` (gitignored, never collected by pytest), run with `poetry run python`, read-only unless they write and clean up after themselves.
@@ -39,7 +39,7 @@ Defined once in `dvf/orchestrator.py` (`DEFAULT_COMMUNE_CODES`); the runner acce
 - **Notion MCP tools:** `notion-search`, `notion-fetch` (page ID or full URL), `notion-update-page` (`replace_content` replaces the whole body; `insert_content` with `position: {type: end}` appends), `notion-create-pages`, `notion-query-data-sources`, `notion-move-pages`, `notion-update-data-source`.
 - **GitHub CLI (`gh`):** repo creation, PR management, branch protection, run log inspection.
 - **CI:** three parallel jobs (Ruff, Pyright, pytest) on push and PRs to `main`; `actions/checkout@v7`, `actions/setup-python@v7`, `actions/cache@v5`. Branch protection on `main`: all three checks required, `enforce_admins: true`, no force pushes, branch must be up to date, 0 mandatory approvals.
-- **DVF+ API:** `apidf-preprod.cerema.fr`, a beta/preprod endpoint with real unreliability. `fields=all` is required for the room-count bucket fields; `http://` to `https://` normalisation is needed on pagination links.
+- **DVF+ API (no longer used, code removed 6 Dec 2026):** `apidf-preprod.cerema.fr` was a beta/preprod endpoint with real unreliability (timeouts, 502s, no October 2026 data). The load now reads Cerema's file instead (see `decisions.md`).
 - HackerRank is used for Python practice alongside each roadmap phase.
 
 ## Technical gotchas

@@ -15,9 +15,9 @@ class Transaction:
     """
     A single DVF+ mutation (recorded property sale transaction).
 
-    Fields are populated by parser.py from the raw JSON returned by
-    dvf/client.py. Named after their real-world meaning rather than
-    the API's raw French field names — see parser.py for the mapping.
+    Fields are populated by parser.py from the raw dict that
+    dvf/cerema_file.py builds from a Cerema file row. Named after their real-world
+    meaning rather than the raw French field names — see parser.py for the mapping.
     """
 
     # --- Identity ---

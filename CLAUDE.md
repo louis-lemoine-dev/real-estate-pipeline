@@ -23,7 +23,7 @@ Solo portfolio project and a real home-buying tool for the Toulon/Var area. It s
 ## Commands (always through Poetry)
 - Before every PR, all three: `poetry run pytest`, `poetry run ruff check .`, `poetry run pyright` (Ruff and Pyright project-wide, as CI runs them). Format before committing: `poetry run ruff format src tests scripts`.
 - Scripts and scratch files: `poetry run python <script>`. Scratch files are `scratch/scratch_*.py` (gitignored).
-- The DVF load writes to Supabase and takes about 75 minutes for all twelve communes: `poetry run python scripts/load_dvf.py [commune codes]`. Ask Louis to run it in his own terminal, with `caffeinate -i`.
+- The DVF load writes to Supabase, from Cerema's downloaded file (about 15 seconds): `poetry run python scripts/load_dvf_file.py <zip> [--dry-run]`. Ask Louis to run it in his own terminal. Steps and the monthly release check are in `docs/tools-and-gotchas.md`.
 - Project skills (`.claude/skills/`): `/new-task`, `/open-and-merge-pr`, `/mutation-check`, `/notion-task-page`. They run only when Louis types them.
 
 ## Hard rules
