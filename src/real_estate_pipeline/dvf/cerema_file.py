@@ -5,7 +5,9 @@ The file holds the same fields as the DVF+ API, under the same names, but as tex
 separated, no quoting, one row per sale, `l_codinsee` as a plain comma list. This module
 turns each row into the raw dict shape the API returns, so the existing parser
 (`parse_transaction`) is reused unchanged, and keeps only the sales of the twelve communes.
-A sale belongs to the commune listed first in `l_codinsee`, as in the API data.
+A sale is kept when ANY commune in `l_codinsee` is one of ours (the API returned such sales
+too, e.g. a sale spanning a neighbouring commune and Toulon), and is filed once, under the first
+of our communes it lists. Its stored `commune_code` stays the first commune listed.
 """
 
 import csv
@@ -59,8 +61,12 @@ def _open_text(path: Path) -> Iterator[io.TextIOBase]:
             yield handle
 
 
-def _first_commune(value: str) -> str:
-    return value.strip("{}[]").split(",")[0].strip().strip("'\"")
+def _wanted_commune(value: str, wanted: set[str]) -> str | None:
+    """The first listed commune that is one of ours, or None if the sale touches none of them."""
+    for code in value.strip("{}[]").split(","):
+        if code.strip() in wanted:
+            return code.strip()
+    return None
 
 
 def _count(value: str) -> int:
@@ -84,7 +90,7 @@ def row_to_raw(row: dict[str, str]) -> dict:
 
 
 def read_transactions(path: Path, commune_codes: Iterable[str]) -> dict[str, list[Transaction]]:
-    """Read the file once and return the sales of each wanted commune, keyed by commune code.
+    """Read the file once and return the sales that touch each wanted commune, filed once each.
 
     Raises ValueError if the header lacks a column the parser needs, or if the same sale
     number appears twice (the sale number is the primary key).
@@ -98,8 +104,8 @@ def read_transactions(path: Path, commune_codes: Iterable[str]) -> dict[str, lis
         if missing:
             raise ValueError(f"{path.name} lacks expected columns: {missing}")
         for row in reader:
-            code = _first_commune(row["l_codinsee"])
-            if code not in wanted:
+            code = _wanted_commune(row["l_codinsee"], wanted)
+            if code is None:
                 continue
             transaction = parse_transaction(row_to_raw(row))
             if transaction.sale_id in seen:

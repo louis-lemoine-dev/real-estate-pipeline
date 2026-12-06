@@ -13,8 +13,9 @@ FIXTURE = Path(__file__).parent / "fixtures" / "cerema_sample.csv"
 def test_keeps_only_wanted_communes_by_first_listed_commune():
     sales = read_transactions(FIXTURE, ["83137", "83103"])
     assert [t.sale_id[0] for t in sales["83137"]] == ["a", "b"]
-    # 'e' lists 83103 first so it belongs to 83103; 'd' (13055) is dropped
-    assert sorted(t.sale_id[0] for t in sales["83103"]) == ["c", "e"]
+    # 'e' lists 83103 first so it belongs to 83103, 'd' (13055 only) is dropped, and 'f'
+    # (13055 then 83103) is kept under 83103 but keeps 13055 as its commune_code
+    assert sorted(t.sale_id[0] for t in sales["83103"]) == ["c", "e", "f"]
 
 
 def test_values_are_converted_like_the_api():
@@ -31,7 +32,7 @@ def test_reads_from_a_zip(tmp_path):
     archive = tmp_path / "x.zip"
     with zipfile.ZipFile(archive, "w") as z:
         z.write(FIXTURE, "DVF_PLUS.csv")
-    assert len(read_transactions(archive, ["83137"])["83137"]) == 2
+    assert len(read_transactions(archive, ["83137"])["83137"]) == 3
 
 
 def test_missing_column_is_refused(tmp_path):
@@ -69,3 +70,10 @@ def test_unexpected_vefa_value_is_refused():
     }
     with pytest.raises(ValueError, match="vefa"):
         row_to_raw(row)
+
+
+def test_sale_touching_one_of_ours_is_kept_with_its_first_commune_code():
+    sales = read_transactions(FIXTURE, ["83103"])["83103"]
+    f = next(t for t in sales if t.sale_id[0] == "f")
+    assert f.commune_code == "13055"
+    assert all(t.sale_id[0] != "d" for t in sales)
