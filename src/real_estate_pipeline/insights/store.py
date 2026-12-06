@@ -5,7 +5,7 @@ never updated or deleted. The newest row with status "ok" is the listing's
 current insight, the rest is its history. A failed attempt is stored too,
 because it still cost tokens and its reason is worth reading.
 
-**When to regenerate (Louis, 5 Dec 2026): whenever anything about the listing
+**When to regenerate: whenever anything about the listing
 changes.** Each row carries a `fingerprint`, a hash of what the model was told
 about the listing: its details, its description with the spacing tidied, its
 photo links and the comparable sales block. If the current insight has the same

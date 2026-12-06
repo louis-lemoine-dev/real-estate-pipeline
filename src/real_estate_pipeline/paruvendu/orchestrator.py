@@ -55,7 +55,7 @@ TOP_PRICE = 100_000_000  # upper end of the last band: above any real listing
 MIN_BAND_WIDTH = 1_000
 
 # Guards against a bug that loops, not against a real need: a full Toulon scrape
-# takes about 60 requests.
+# takes about 55 requests (53 on 5 Dec 2026).
 MAX_REQUESTS = 150
 
 

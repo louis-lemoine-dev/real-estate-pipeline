@@ -1,7 +1,7 @@
 [project]
 name = "real-estate-pipeline"
 version = "0.1.0"
-description = ""
+description = "Daily pipeline: ParuVendu listings and DVF sales in Supabase, AI investment insights grounded in comparable sales, Notion sync and a Streamlit dashboard (Toulon area)."
 authors = [
     {name = "Louis Lemoine",email = "louislemoine4@gmail.com"}
 ]

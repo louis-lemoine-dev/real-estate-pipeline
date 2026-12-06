@@ -20,6 +20,7 @@ import pandas as pd
 
 from real_estate_pipeline.analysis.listings import ListingStats
 from real_estate_pipeline.analysis.market import ComparableStats
+from real_estate_pipeline.common.numbers import optional_float
 
 MONTHLY_COLUMNS = [
     "month_start",
@@ -67,10 +68,6 @@ class AskingVsSold:
     low_sample: bool
 
 
-def _number(value: Any) -> float | None:
-    return None if value is None or pd.isna(value) else float(value)
-
-
 def listing_row(asking: ListingStats, commune_code: str, segment: str) -> dict[str, Any] | None:
     """The row of the listing statistics for one commune and segment, as column -> value,
     or None if it has no live listing."""
@@ -89,7 +86,7 @@ def asking_vs_sold(sold: ComparableStats, asking: ListingStats) -> AskingVsSold:
     if row is None:
         asking_median, asking_count, asking_live, asking_low = None, 0, 0, True
     else:
-        asking_median = _number(row["median_price_per_m2"])
+        asking_median = optional_float(row["median_price_per_m2"])
         asking_count = int(row["with_surface_count"])
         asking_live = int(row["live_count"])
         asking_low = bool(row["low_sample"])

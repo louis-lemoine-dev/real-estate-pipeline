@@ -8,7 +8,7 @@ What is refused (the attempt is stored as failed, raw answer kept):
 - text that is not a JSON object, a missing field or a field of the wrong type;
 - a verdict or action outside the fixed lists, or a point without a valid source.
 
-What is corrected, and reported in `corrections` (Louis approved, 5 Dec 2026):
+What is corrected, and reported in `corrections`:
 - a neighbourhood not on the Quartiers list becomes "unknown" (never free text);
   small spelling differences and the listed aliases map to the official name;
 - a quote that is not in the description, word for word (ignoring spacing,

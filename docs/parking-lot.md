@@ -9,6 +9,7 @@ _Last updated: 6 December 2026 (V1 review: open items regrouped by topic, finish
 - **The dry run of the whole chain is partial by design:** the insight stage sees the database as before the scrape, so listings a real run would add are not shown.
 - **GitHub disables the schedule after 60 days without repo activity** (public repo): re-enable it in the Actions tab after a long pause.
 - **Masking of a Supabase project id inside an error message is unexercised:** the database user is plain `postgres`, so there is no id to hide; the mask step matters only if the URL ever changes to a `postgres.<id>` user. The raw connection error does print the pooler's public address.
+- **V1 review follow-up waiting for PR #82:** `pipeline.py` still has an unused "not built yet" stage slot (all three stages are built) and public result classes without docstrings.
 - **After a pause, listings that went during it get the resume date as `delisted_at`** (days on market overstated), and the insight backlog is spread over several runs by the $1 cap.
 
 ### Sales data (DVF)
@@ -57,6 +58,7 @@ _Last updated: 6 December 2026 (V1 review: open items regrouped by topic, finish
 - The terminal `claude` command is outdated (the VS Code extension updates itself); update it only if it will be used.
 
 ## Resolved since 3 November 2026
+- **RESOLVED 6 Dec 2026: V1 code review findings** (https://claude.ai/artifact/Q2j3CuWZcMpATfnehLzPmE): the sales-load re-run hint fixed and dead code removed (PR #87), the notes and rules refreshed (PR #88), code comments, docstrings and a shared number helper tidied (`chore/tidy-docstrings`). Only the `pipeline.py` item above is left.
 - **RESOLVED 6 Dec 2026 (V1 review): docs out of date.** `progress.md` and this file had stopped being refreshed after Phase 5 (each PR only added its own entry). Both rewritten; the rule to refresh them in every task's PR is in `CLAUDE.md`, `.claude/rules/notion-and-docs.md` and the `open-and-merge-pr` skill.
 - **No real (writing) run from GitHub, nothing orchestrating the run, the run and the sync started by hand:** resolved 5–6 Dec 2026. `scripts/run_daily.py` runs scrape, insights and Notion sync (PR #76), daily on GitHub Actions (PR #79); the first real run (manual, 6 Dec 07:54 UTC) wrote to the database and Notion. Monthly listing charts now fill from the daily runs.
 - **A paused Supabase project gives an unclear error:** tested 6 Dec 2026 (7.2.3, PR #82): the preflight fails with a hint to restore the project, nothing is written.

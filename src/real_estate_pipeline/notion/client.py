@@ -3,14 +3,14 @@
 This module only speaks HTTP to Notion. Turning a listing into card fields is 6.2.2 and the
 check-before-write by "ID ParuVendu" is 6.3; both build on the calls here.
 
-**Plain `requests`, no Notion library** (design approved by Louis, 5 Dec 2026): four kinds of
+**Plain `requests`, no Notion library**: four kinds of
 call, `requests` is already a dependency, and the DVF client works the same way.
 
 **API version pinned to 2026-12-01**, the newest when this was written. Its one effect here:
 a data source query returns only the title unless the properties wanted are named
 (`filter_properties`).
 
-**Speed:** Notion allows 180 requests a minute on Louis's plan, so calls are spaced at least
+**Speed:** Notion allows 180 requests a minute on the workspace's plan, so calls are spaced at least
 MIN_INTERVAL_SECONDS apart (about 3 a second).
 
 **Retries follow Notion's own guidance** (developers.notion.com/reference/request-limits):

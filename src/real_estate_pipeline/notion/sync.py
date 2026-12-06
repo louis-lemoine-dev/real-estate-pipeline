@@ -1,6 +1,6 @@
 """One sync run from Supabase to the Notion Pipeline database (roadmap 6.3.1 to 6.3.3).
 
-Design approved by Louis, 5 Dec 2026 (see `decisions.md`, "Notion sync, step 6.3").
+Design and its reasons: `decisions.md`, "Notion sync, step 6.3".
 
 A run reads both sides, then handles each listing on its own:
 
@@ -15,11 +15,11 @@ A run reads both sides, then handles each listing on its own:
    - a card: choose the Statut annonce, compare every pipeline-owned field with the card and
      send only what differs (6.3.2). A price change, a withdrawal or a reappearance adds a dated
      note at the bottom of the page; a new insight adds a new analysis section. Nothing in the
-     page is deleted and Louis's fields are never sent.
+     page is deleted and the owner's own fields are never sent.
    - two cards with the same ID (should not happen): the oldest is updated, a warning names the
      others, and no third is created.
 5. A Notion error on one listing marks that listing failed and the run goes on; the next run
-   compares again and fixes what is still different. There is no sync table (Louis).
+   compares again and fixes what is still different. There is no sync table.
 
 **Order of writes on an update:** the page notes and section first, then the fields. If the
 fields then fail, the next run sees the insight still differing and adds the section again: a
@@ -68,7 +68,7 @@ from real_estate_pipeline.notion.client import NotionError
 
 logger = logging.getLogger(__name__)
 
-# Not secrets: these ids are useless without the key and the sharing Louis controls.
+# Not secrets: these ids are useless without the key and the sharing the owner controls.
 PIPELINE_DATA_SOURCE_ID = "42d50849-ad7e-8154-a173-000b14d593c8"
 QUARTIERS_DATA_SOURCE_ID = "27050849-ad7e-801b-83b3-000bf873f3a3"
 
@@ -138,11 +138,14 @@ class SyncItem:
 
     @property
     def listing_id(self) -> str:
+        """The ParuVendu id, as text (the key that matches a card to its listing)."""
         return str(self.listing["id"])
 
 
 @dataclass
 class ExistingCard:
+    """A card already in the Pipeline database, as read at the start of the run."""
+
     page_id: str
     created_time: str
     properties: dict[str, Any]
@@ -151,6 +154,8 @@ class ExistingCard:
 
 @dataclass
 class SyncOutcome:
+    """What happened to one listing: its outcome, the fields sent and any error or warning."""
+
     listing_id: str
     outcome: str
     status: str | None = None
@@ -163,12 +168,15 @@ class SyncOutcome:
 
 @dataclass
 class SyncResult:
+    """A whole sync run: one outcome per listing, plus the run-level warnings."""
+
     dry_run: bool
     outcomes: list[SyncOutcome] = field(default_factory=list)
     cards_in_notion: int = 0
     warnings: list[str] = field(default_factory=list)
 
     def count(self, outcome: str) -> int:
+        """How many listings ended with `outcome` (one of the outcome constants)."""
         return sum(1 for item in self.outcomes if item.outcome == outcome)
 
 
@@ -308,7 +316,7 @@ def read_cards(client: NotionApi, data_source_id: str) -> dict[str, list[Existin
         properties = page.get("properties", {})
         listing_id = comparable(properties.get(F_ID))
         if not listing_id:
-            continue  # a card Louis made by hand: not the pipeline's
+            continue  # a card made by hand: not the pipeline's
         cover = page.get("cover") or {}
         grouped.setdefault(listing_id, []).append(
             ExistingCard(
@@ -535,6 +543,7 @@ _LABELS = {
 
 
 def format_report(result: SyncResult) -> str:
+    """The run in plain words: a count per outcome, then one line per listing that needs a look."""
     title = "DRY RUN (nothing written to Notion)" if result.dry_run else "Notion sync"
     lines = [f"{title}: {len(result.outcomes)} listings, {result.cards_in_notion} cards before"]
     for outcome, label in _LABELS.items():
