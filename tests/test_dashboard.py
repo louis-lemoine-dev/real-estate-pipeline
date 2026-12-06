@@ -1,6 +1,6 @@
 """Tests for the dashboard frame (task 4.2.4).
 
-The app must start, offer its five pages, show how fresh the data is, and stay
+The app must start, offer its four pages, show how fresh the data is, and stay
 usable with a plain message when the database cannot be reached. No test touches
 a real database: DATABASE_URL is removed, or points at a closed local port.
 """
@@ -39,8 +39,7 @@ TIMEOUT_SECONDS = 30
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:9/none"
 
 # Every page is built and opens in its own test file (test_sold_prices_page.py,
-# test_asking_prices_page.py, test_asking_vs_sold_page.py, test_check_price_page.py,
-# test_opportunities_page.py).
+# test_asking_prices_page.py, test_asking_vs_sold_page.py, test_check_price_page.py).
 
 
 def _timestamp(text: str) -> pd.Timestamp:

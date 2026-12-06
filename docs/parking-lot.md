@@ -1,8 +1,15 @@
 # Open questions & parking lot
 
-_Last updated: 5 December 2026. Items resolved since the 3 November version are listed at the end, with the outcome._
+_Last updated: 6 December 2026. Items resolved since the 3 November version are listed at the end, with the outcome._
 
 ## Open
+
+### New since 6 December 2026 (public dashboard, PR #85)
+- **The dashboard is public but shows aggregate listing figures** (counts, medians, price-drop shares) from ParuVendu data, on the Asking prices, Asking versus sold and Check a price pages. No individual listing, link or photo is shown. ParuVendu's terms forbid copying their content, so keep it that way and think again before adding any listing-level view.
+- **Sleeping app:** Community Cloud puts the app to sleep after 12 hours without a visit. The first recruiter sees a "get this app back up" button. Accepted (Louis, 6 Dec 2026); a monthly or weekly visit from a scheduled check could keep it awake if it ever matters.
+- **The top-bar fix is a stylesheet rule on `[data-testid="stHeader"]`.** Like the other Streamlit-internal rules, check it after a Streamlit upgrade.
+- **The Inter font comes from Google Fonts**, so Google sees each visitor's address. Fine for a portfolio page; self-host the font if privacy ever matters.
+- **Branch `feat/public-dashboard`:** Louis deletes it on GitHub after the app is switched to `main`.
 
 ### New since 5 December 2026 (7.2, daily run on GitHub)
 - **No real (writing) run from GitHub yet.** Do the first one with the "Run workflow" button, box unticked, with Louis's go (7.1.3), before relying on the schedule; the schedule makes a real run from the morning after the merge.

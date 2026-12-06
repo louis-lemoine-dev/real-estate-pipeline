@@ -4,7 +4,8 @@ Start it from the repo root, so Streamlit finds `.streamlit/config.toml`:
 
     poetry run streamlit run dashboard/app.py
 
-The five views follow docs/dashboard-design.md. Texts come in English and French
+The four views follow docs/dashboard-design.md (the Opportunities page was removed
+before the public deploy: Notion shows the listings). Texts come in English and French
 (i18n.py), chosen with the language dropdown in the logo row.
 """
 
@@ -70,19 +71,12 @@ PAGES = [
         icon=":material/calculate:",
         help=t("frame.nav.check.help"),
     ),
-    st.Page(
-        "app_pages/opportunities.py",
-        title=t("frame.nav.opportunities"),
-        icon=":material/search:",
-        help=t("frame.nav.opportunities.help"),
-    ),
 ]
 PAGE_FILES = [
     "app_pages/sold_prices.py",
     "app_pages/asking_prices.py",
     "app_pages/asking_vs_sold.py",
     "app_pages/check_price.py",
-    "app_pages/opportunities.py",
 ]
 
 # The house icon and "Toulon Market" at the top of the sidebar, as in the design.
