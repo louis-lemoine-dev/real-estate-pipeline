@@ -50,7 +50,7 @@ START, END = date(2025, 1, 1), date(2025, 12, 31)
 def sales(*rows: tuple[int, date, float, float]) -> pd.DataFrame:
     """A sales frame from (id, date, price, surface) rows, through the real builder."""
     return _sales_frame(
-        [{"id_mutation": i, "date": d, "price": p, "surface_bati": s} for i, d, p, s in rows]
+        [{"sale_id": str(i), "date": d, "price": p, "surface_bati": s} for i, d, p, s in rows]
     )
 
 
@@ -109,7 +109,7 @@ def test_band_includes_both_ends_and_nothing_outside():
         (4, date(2025, 5, 1), 50_000, 35.0),
         (5, date(2025, 5, 1), 50_000, 35.1),
     )
-    assert list(sales_in_band(frame, 25.0, 10.0)["id_mutation"]) == [2, 3, 4]
+    assert list(sales_in_band(frame, 25.0, 10.0)["sale_id"]) == ["2", "3", "4"]
 
 
 def test_examples_are_closest_in_size_then_most_recent_then_by_id():
@@ -121,7 +121,7 @@ def test_examples_are_closest_in_size_then_most_recent_then_by_id():
         (5, date(2025, 1, 1), 60_000, 25.0),  # exact
     )
     examples = closest_examples(frame, 25.0, 4)
-    assert [sale.id_mutation for sale in examples] == [5, 3, 4, 2]
+    assert [sale.sale_id for sale in examples] == ["5", "3", "4", "2"]
     assert examples[0].date == date(2025, 1, 1)
     assert examples[0].price_per_m2 == pytest.approx(2_400.0)
 
@@ -154,7 +154,7 @@ def test_context_figures_come_from_the_band_only():
     assert context.stats.window_start == START and context.stats.window_end == END
     assert context.listing_price_per_m2 == pytest.approx(2_800.0)
     assert context.gap_pct == pytest.approx(-100 / 15)  # 2,800 vs 3,000
-    assert {sale.id_mutation for sale in context.examples} == {1, 2, 3, 4}
+    assert {sale.sale_id for sale in context.examples} == {"1", "2", "3", "4"}
 
 
 def test_a_large_enough_sample_is_not_flagged():
@@ -175,7 +175,7 @@ def test_other_settings_are_applied():
         listing(), frame, START, END, tolerance=2, example_count=1, min_sample=1
     )
     assert context.stats.sale_count == 1
-    assert [sale.id_mutation for sale in context.examples] == [2]
+    assert [sale.sale_id for sale in context.examples] == ["2"]
     assert not context.stats.low_sample
 
 
@@ -183,7 +183,7 @@ def test_example_count_is_applied():
     frame = sales(*[(i, date(2025, 6, 1), 75_000, 20.0 + i) for i in range(1, 6)])
     context = build_context(listing(), frame, START, END, example_count=2)
     assert context.stats.sale_count == 5
-    assert [sale.id_mutation for sale in context.examples] == [5, 4]  # 25 m2, then 24 m2
+    assert [sale.sale_id for sale in context.examples] == ["5", "4"]  # 25 m2, then 24 m2
 
 
 def test_no_sale_in_the_band_gives_no_figures():
@@ -261,10 +261,10 @@ def test_text_block_with_no_sale_says_the_price_cannot_be_judged():
 # --- reading the database ---
 
 
-def _transaction(id_mutation: int, **overrides: Any) -> Transaction:
+def _transaction(number: int, **overrides: Any) -> Transaction:
     """A Toulon resale apartment of 25 m2 at 75,000 euros, sold in June 2025."""
     base = Transaction(
-        id_mutation=id_mutation,
+        sale_id=str(number),
         date=date(2025, 6, 15),
         year=2025,
         price=75_000.0,
@@ -290,7 +290,7 @@ def engine() -> Engine:
     Table(
         "transactions",
         metadata,
-        Column("id_mutation", Integer, primary_key=True, autoincrement=False),
+        Column("sale_id", String, primary_key=True),
         Column("date", Date, nullable=False),
         Column("year", Integer, nullable=False),
         Column("price", Float, nullable=True),
@@ -332,10 +332,10 @@ def test_contexts_use_the_last_twelve_months_and_the_market_rules(engine):
     assert first.listing_id == "A"
     assert first.stats.window_start == date(2025, 1, 1)
     assert first.stats.window_end == date(2025, 12, 31)
-    assert {sale.id_mutation for sale in first.examples} == {1, 2, 3, 9}
+    assert {sale.sale_id for sale in first.examples} == {"1", "2", "3", "9"}
     assert first.stats.sale_count == 4
     assert second.listing_id == "B"
-    assert [sale.id_mutation for sale in second.examples] == [6]
+    assert [sale.sale_id for sale in second.examples] == ["6"]
 
 
 def test_each_commune_gets_its_own_sales(engine):
@@ -348,10 +348,10 @@ def test_each_commune_gets_its_own_sales(engine):
         [listing(id="T"), listing(id="H", location="Hyères (83)"), listing(id="T2")]
     )
     toulon, hyeres, toulon_again = comparable_contexts(engine, listings)
-    assert [sale.id_mutation for sale in toulon.examples] == [1]
-    assert [sale.id_mutation for sale in hyeres.examples] == [2]
+    assert [sale.sale_id for sale in toulon.examples] == ["1"]
+    assert [sale.sale_id for sale in hyeres.examples] == ["2"]
     assert hyeres.stats.commune_code == "83069"
-    assert [sale.id_mutation for sale in toulon_again.examples] == [1]
+    assert [sale.sale_id for sale in toulon_again.examples] == ["1"]
 
 
 def test_contexts_accept_an_explicit_window(engine):
@@ -361,4 +361,4 @@ def test_contexts_accept_an_explicit_window(engine):
     )
     # The dashboard's own window rule: 30 Jun minus 3 months is 30 Mar, plus one day.
     assert context.stats.window_start == date(2025, 3, 31)
-    assert [sale.id_mutation for sale in context.examples] == [1]
+    assert [sale.sale_id for sale in context.examples] == ["1"]

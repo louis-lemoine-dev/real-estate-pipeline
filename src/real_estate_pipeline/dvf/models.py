@@ -21,7 +21,9 @@ class Transaction:
     """
 
     # --- Identity ---
-    id_mutation: int  # DVF+'s own mutation ID, from idmutation
+    # The sale's stable number, from idmutinvar (32 hex characters). It is the same in the API and
+    # in every file release. Do NOT use idmutation as the key: Cerema renumbers it in each release.
+    sale_id: str
 
     # --- Sale details ---
     date: date  # Date of the sale, from datemut

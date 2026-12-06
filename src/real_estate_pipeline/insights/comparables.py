@@ -60,7 +60,7 @@ MIN_SAMPLE = DEFAULT_MIN_SAMPLE  # below this many sales the sample is flagged a
 class ComparableSale:
     """One past sale shown to the model as an example."""
 
-    id_mutation: int
+    sale_id: str
     date: date
     surface_m2: float
     price: float
@@ -131,11 +131,11 @@ def sales_in_band(sales: pd.DataFrame, surface: float, tolerance: float) -> pd.D
 def closest_examples(band: pd.DataFrame, surface: float, count: int) -> tuple[ComparableSale, ...]:
     """At most `count` sales, closest in surface first, then the most recent, then by id."""
     ordered = band.assign(_distance=(band["surface_bati"] - surface).abs()).sort_values(
-        ["_distance", "date", "id_mutation"], ascending=[True, False, True]
+        ["_distance", "date", "sale_id"], ascending=[True, False, True]
     )
     return tuple(
         ComparableSale(
-            id_mutation=int(row["id_mutation"]),
+            sale_id=str(row["sale_id"]),
             date=_sale_date(row["date"]),
             surface_m2=float(row["surface_bati"]),
             price=float(row["price"]),

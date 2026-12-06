@@ -94,7 +94,7 @@ def _context(listing_id: str = "L1", price: float = 72000.0, **stats: Any) -> Co
         surface_max_m2=34.0,
         stats=_stats(**stats),
         gap_pct=-6.25,
-        examples=(ComparableSale(1, date(2025, 6, 1), 25.0, 80000.0, 3200.0),),
+        examples=(ComparableSale("1", date(2025, 6, 1), 25.0, 80000.0, 3200.0),),
     )
 
 

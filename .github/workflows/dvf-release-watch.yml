@@ -1,0 +1,36 @@
+# Monthly check for a new Cerema DVF+ release (roadmap 7.3). Reads one public page and writes
+# nothing. The run FAILS when the data.gouv.fr dataset changed (go and look at Cerema's download
+# space) or when the check cannot run, so GitHub's failure email reaches Louis.
+# Loading the file stays a manual step: scripts/load_dvf_file.py (see docs/tools-and-gotchas.md).
+# The dataset date is a weak signal (it also moves when the page text is edited), so expect an
+# occasional false alarm. After loading a release, update the constants in dvf/release_watch.py.
+
+name: DVF release watch
+
+on:
+  schedule:
+    - cron: "41 6 3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - name: Install dependencies (no dev tools)
+        run: poetry install --only main
+
+      - name: Check for a new release
+        run: poetry run python scripts/check_dvf_release.py

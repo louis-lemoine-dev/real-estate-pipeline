@@ -44,7 +44,7 @@ def test_null_price_parses_to_none(null_price_transaction):
     transaction = null_price_transaction
 
     assert transaction.price is None
-    assert transaction.id_mutation == 3629889
+    assert transaction.sale_id == "4415bb394aaecffa880e36474a5d737a"
     assert transaction.date == date(2017, 6, 22)
     assert transaction.is_vefa is False
     assert transaction.nature_mutation_label == "Vente"
@@ -82,11 +82,11 @@ def test_cleaning_keeps_null_price_row_and_flags_it(null_price_transaction):
 
 
 def test_cleaning_mixed_batch_of_priced_and_null_price(null_price_transaction):
-    priced = replace(null_price_transaction, id_mutation=1, price=250000.0)
+    priced = replace(null_price_transaction, sale_id="1", price=250000.0)
 
     df = clean_transactions([priced, null_price_transaction])
-    priced_row = df[df["id_mutation"] == 1].iloc[0]
-    null_row = df[df["id_mutation"] == 3629889].iloc[0]
+    priced_row = df[df["sale_id"] == "1"].iloc[0]
+    null_row = df[df["sale_id"] == "4415bb394aaecffa880e36474a5d737a"].iloc[0]
 
     assert df["price"].dtype == "float64"
     assert priced_row["price_per_m2"] == pytest.approx(250000.0 / 120.0)

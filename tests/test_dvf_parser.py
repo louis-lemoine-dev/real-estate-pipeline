@@ -27,7 +27,7 @@ def mutations() -> dict:
 def test_single_apartment(mutations):
     transaction = parse_transaction(mutations["single_apartment"])
 
-    assert transaction.id_mutation == 1298
+    assert transaction.sale_id == "101710eb62d1a64fa99ad2be3ff17473"  # idmutinvar, not idmutation
     assert transaction.date == date(2014, 2, 25)
     assert transaction.year == 2014
     assert transaction.price == 124200.0
@@ -105,4 +105,4 @@ def test_parse_transactions_returns_all_in_order(mutations):
     transactions = parse_transactions(raw_list)
 
     assert len(transactions) == len(raw_list)
-    assert [t.id_mutation for t in transactions] == [raw["idmutation"] for raw in raw_list]
+    assert [t.sale_id for t in transactions] == [raw["idmutinvar"] for raw in raw_list]

@@ -83,3 +83,9 @@ Defined once in `dvf/orchestrator.py` (`DEFAULT_COMMUNE_CODES`); the runner acce
 
 - Page content is stored with inline markup (`<b>`, `<code>`): an `old_str` for `update_content` must match the stored markup, not the plain-text rendering. Fetch the page first to see its literal form.
 - For an authoritative list of steps, query the roadmap database (`notion-query-data-sources` on its `collection://` URL with `SELECT "Step", "Status", ... WHERE "Phase" = '...'`). Relying on `notion-search` or a parent page's children once hid a whole step (3.4).
+
+## Loading DVF from Cerema's file (6 Dec 2026)
+- Download `DVF_PLUS_<year>_<n>_CSV_R093_ED<..>.zip` (region 93, PACA, about 142 MB) from Cerema's open-data page (cerema.app.box.com/v/dvfplus-opendata, then the latest release folder, csv, R93). Then: `poetry run python scripts/load_dvf_file.py <zip> --dry-run` (reads, writes nothing), then without `--dry-run` to load. Safe to re-run.
+- The CSV is `|`-separated, no quoting, one row per sale, `valeurfonc` empty when the price is missing, `vefa` the text "True"/"False". Reader: `dvf/cerema_file.py`.
+- `apply_migration.py` splits a file on every `;`, comments included. Never put a `;` in a migration comment (`tests/test_migration_files.py` checks it).
+- A script that lives only on a feature branch cannot be run from `main`: run it from a worktree with `PYTHONPATH=<worktree>/src`.
