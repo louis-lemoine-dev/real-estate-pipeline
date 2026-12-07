@@ -28,7 +28,7 @@ from sqlalchemy import MetaData, Table, func, select
 from sqlalchemy.engine import Connection, Engine
 
 from real_estate_pipeline.common.db import run_in_transaction
-from real_estate_pipeline.dvf.orchestrator import DEFAULT_COMMUNE_CODES
+from real_estate_pipeline.dvf.communes import DEFAULT_COMMUNE_CODES
 
 # Same inclusive floor as the cleaning layer's is_market_transaction: Cerema
 # recommends leaving mutations at 0 or 1 euro out of price analysis.
@@ -72,7 +72,7 @@ DEFAULT_MIN_SAMPLE = 30
 # meaningful in Toulon and is flagged low_sample almost everywhere else.
 _PERIOD_FREQUENCIES = {"year": "Y", "quarter": "Q", "month": "M"}
 
-SALES_COLUMNS = ["id_mutation", "date", "price", "surface_bati", "price_per_m2"]
+SALES_COLUMNS = ["sale_id", "date", "price", "surface_bati", "price_per_m2"]
 TREND_COLUMNS = [
     "period_start",
     "median_price_per_m2",
@@ -110,8 +110,8 @@ def _sales_frame(rows: list[dict[str, Any]]) -> pd.DataFrame:
     of at least MIN_PRICE and a built surface above zero, so it is never
     infinite or missing.
     """
-    frame = pd.DataFrame(rows, columns=["id_mutation", "date", "price", "surface_bati"])
-    frame["id_mutation"] = frame["id_mutation"].astype("int64")
+    frame = pd.DataFrame(rows, columns=["sale_id", "date", "price", "surface_bati"])
+    frame["sale_id"] = frame["sale_id"].astype(str)
     frame["date"] = pd.to_datetime(frame["date"])
     frame["price"] = frame["price"].astype(float)
     frame["surface_bati"] = frame["surface_bati"].astype(float)
@@ -138,7 +138,7 @@ def fetch_market_sales(
     the few stored rows whose primary commune lies outside the twelve are
     therefore never returned.
 
-    Returns columns id_mutation, date (datetime64), price, surface_bati and
+    Returns columns sale_id, date (datetime64), price, surface_bati and
     price_per_m2 (all float except the ids). An empty result is an empty
     frame with the same columns.
 
@@ -153,14 +153,14 @@ def fetch_market_sales(
 
     table = Table("transactions", MetaData(), autoload_with=engine)
     statement = (
-        select(table.c.id_mutation, table.c.date, table.c.price, table.c.surface_bati)
+        select(table.c.sale_id, table.c.date, table.c.price, table.c.surface_bati)
         .where(table.c.commune_code == commune_code)
         .where(table.c.property_type_code == definition.property_type_code)
         .where(table.c.is_vefa.is_(False))
         .where(table.c.nature_mutation_code == ORDINARY_SALE_CODE)
         .where(table.c.price >= MIN_PRICE)
         .where(table.c.surface_bati > 0)
-        .order_by(table.c.date, table.c.id_mutation)
+        .order_by(table.c.date, table.c.sale_id)
     )
     if start is not None:
         statement = statement.where(table.c.date >= start)

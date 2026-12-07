@@ -39,7 +39,7 @@ WINDOW = (date(2025, 1, 1), date(2025, 12, 31))
 def _sales(*pairs: tuple[date, float]) -> pd.DataFrame:
     """Market sales of 100 m2 at the given price per m2."""
     rows = [
-        {"id_mutation": i, "date": d, "price": ppm2 * 100.0, "surface_bati": 100.0}
+        {"sale_id": i, "date": d, "price": ppm2 * 100.0, "surface_bati": 100.0}
         for i, (d, ppm2) in enumerate(pairs, start=1)
     ]
     return _sales_frame(rows)

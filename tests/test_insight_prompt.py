@@ -62,7 +62,7 @@ def listing(**changes: Any) -> dict[str, Any]:
 def context() -> ComparableContext:
     frame = _sales_frame(
         [
-            {"id_mutation": i, "date": date(2025, 5, 1), "price": 75_000 + i, "surface_bati": 25.0}
+            {"sale_id": i, "date": date(2025, 5, 1), "price": 75_000 + i, "surface_bati": 25.0}
             for i in range(1, 6)
         ]
     )

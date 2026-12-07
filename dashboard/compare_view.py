@@ -111,7 +111,7 @@ _NICE_STEPS = (50, 100, 125, 250, 500, 750, 1000, 1500, 2000, 2500, 5000)
 _TICKS = 5
 _WIDTH, _LEFT, _RIGHT = 620, 30, 590  # SVG units; margins keep end labels inside
 # Each row is 8 units taller than on the canvas (52, not 44), so the value labels above
-# the markers are never clipped at the top (agreed with Louis, 3 Dec 2026).
+# the markers are never clipped at the top.
 _ROW_HEIGHT, _MID, _LABEL_Y = 52, 30, 16
 
 
@@ -318,13 +318,6 @@ def type_panel_html(pairs: list[AskingVsSold], commune_name: str) -> str:
 def window_months(sold_months: pd.DataFrame, window_start: date) -> pd.DataFrame:
     """The monthly sold trend cut to the months of the key-figure window."""
     return sold_months.loc[sold_months["period_start"] >= pd.Timestamp(window_start)]
-
-
-def empty_months(months: pd.DataFrame) -> pd.DataFrame:
-    """Months with neither a sold nor an asking median, with their end, for the shaded zone."""
-    empty = months.loc[months["sold_median"].isna() & months["asking_median"].isna()].copy()
-    empty["month_end"] = empty["month_start"] + pd.offsets.MonthBegin(1)
-    return empty
 
 
 def delay_zone(months: pd.DataFrame) -> tuple[pd.Timestamp, pd.Timestamp] | None:

@@ -9,16 +9,9 @@ update path overwrites listings.price right after.
 
 from __future__ import annotations
 
-import logging
-
 import pandas as pd
 from sqlalchemy import MetaData, Table
-from sqlalchemy.engine import Connection, Engine
-from sqlalchemy.exc import IntegrityError
-
-from real_estate_pipeline.common.db import run_in_transaction
-
-logger = logging.getLogger(__name__)
+from sqlalchemy.engine import Connection
 
 
 def compute_price_deltas(classified: pd.DataFrame) -> pd.DataFrame:
@@ -69,7 +62,7 @@ def _prepare_price_change_event_records(classified: pd.DataFrame) -> list[dict]:
     """Build the list of row-dicts to insert into price_change_events.
 
     Pure data transform, no DB access — kept separate from
-    insert_price_change_events() so it's directly testable without a
+    write_price_change_events() so it's directly testable without a
     database, same pattern as insert.py's _prepare_new_listing_records.
 
     - Filters to rows classified 'modified' (the only ones with a real
@@ -117,35 +110,3 @@ def write_price_change_events(connection: Connection, classified: pd.DataFrame) 
     events_table = Table("price_change_events", MetaData(), autoload_with=connection)
     connection.execute(events_table.insert(), records)
     return len(records)
-
-
-def insert_price_change_events(classified: pd.DataFrame, engine: Engine) -> int:
-    """Standalone version: insert the events in a transaction of their own.
-
-    One batched INSERT, all-or-nothing, retried on transient connection
-    errors (see common.db.run_in_transaction), raised immediately on
-    IntegrityError. Purely additive — this table is never updated or
-    deleted from.
-
-    Note: inside the pipeline, prefer update_listings, which writes the
-    events and the listing update atomically. Logging events on their own
-    and then failing to update the listing would make the next run detect
-    the same change again and log a duplicate.
-
-    Returns the number of events inserted (0 if there was nothing to do —
-    no transaction is opened in that case).
-    """
-    if not bool((classified["diff_status"] == "modified").any()):
-        return 0
-
-    try:
-        return run_in_transaction(
-            engine, lambda connection: write_price_change_events(connection, classified)
-        )
-    except IntegrityError:
-        logger.error(
-            "Integrity error inserting price-change events (listing_ids=%s). "
-            "Aborting, not retrying.",
-            classified.loc[classified["diff_status"] == "modified", "id"].tolist(),
-        )
-        raise

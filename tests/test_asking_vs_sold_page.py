@@ -75,7 +75,7 @@ AS_OF = _timestamp("2026-11-20 21:59")
 
 def _sales(*pairs: tuple[date, float]) -> pd.DataFrame:
     rows = [
-        {"id_mutation": i, "date": d, "price": ppm2 * 100.0, "surface_bati": 100.0}
+        {"sale_id": i, "date": d, "price": ppm2 * 100.0, "surface_bati": 100.0}
         for i, (d, ppm2) in enumerate(pairs, start=1)
     ]
     return _sales_frame(rows)
@@ -289,13 +289,6 @@ def _months() -> pd.DataFrame:
         )
     )
     return monthly_asking_vs_sold(sold, asking)
-
-
-def test_empty_months_are_the_months_with_neither_side_with_their_end():
-    empty = view.empty_months(_months())
-
-    assert [m.strftime("%Y-%m") for m in empty["month_start"]] == ["2025-11", "2026-01"]
-    assert [m.strftime("%Y-%m-%d") for m in empty["month_end"]] == ["2025-12-01", "2026-02-01"]
 
 
 def test_has_any_month_and_months_with_both():

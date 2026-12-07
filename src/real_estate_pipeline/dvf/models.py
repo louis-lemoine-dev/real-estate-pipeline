@@ -2,7 +2,7 @@
 Data model for the real estate pipeline's DVF+ transactions.
 
 Defines the structured representation of a single DVF+ "mutation"
-(recorded property sale), as parsed from the Cerema DVF+ open-data API.
+(recorded property sale), as read from Cerema's DVF+ open-data file.
 """
 
 from collections.abc import Iterable
@@ -15,18 +15,20 @@ class Transaction:
     """
     A single DVF+ mutation (recorded property sale transaction).
 
-    Fields are populated by parser.py from the raw JSON returned by
-    dvf/client.py. Named after their real-world meaning rather than
-    the API's raw French field names — see parser.py for the mapping.
+    Fields are populated by parser.py from the raw dict that
+    dvf/cerema_file.py builds from a Cerema file row. Named after their real-world
+    meaning rather than the raw French field names — see parser.py for the mapping.
     """
 
     # --- Identity ---
-    id_mutation: int  # DVF+'s own mutation ID, from idmutation
+    # The sale's stable number, from idmutinvar (32 hex characters). It is the same in every
+    # file release. Do NOT use idmutation as the key: Cerema renumbers it in each release.
+    sale_id: str
 
     # --- Sale details ---
     date: date  # Date of the sale, from datemut
     year: int  # Year of the sale, from anneemut
-    price: float | None  # Sale price in euros, from valeurfonc; None when the API gives no value
+    price: float | None  # Sale price in euros, from valeurfonc; None when the file gives no value
     is_vefa: bool  # Off-plan sale (vente en l'état futur d'achèvement), from vefa
     nature_mutation_code: int  # Nature of mutation code, from idnatmut
     # (1=Vente, 2=VEFA, 3=Expropriation, 4=Vente terrain à bâtir, 5=Adjudication, 6=Echange)

@@ -37,7 +37,7 @@ from real_estate_pipeline.analysis.listings import (
     summarize_listings,
 )
 from real_estate_pipeline.analysis.market import SEGMENTS
-from real_estate_pipeline.dvf.orchestrator import DEFAULT_COMMUNE_CODES
+from real_estate_pipeline.dvf.communes import DEFAULT_COMMUNE_CODES
 
 TOULON = "83137"
 LE_REVEST = "83103"

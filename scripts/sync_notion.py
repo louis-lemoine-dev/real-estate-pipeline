@@ -6,7 +6,7 @@ Usage:
     poetry run python scripts/sync_notion.py --limit 1     # real run, first listing only
     poetry run python scripts/sync_notion.py               # real run, every listing
 
-A real run creates or updates cards in Louis's Notion (never his Triage, Notes or Biens
+A real run creates or updates cards in the owner's Notion (never their Triage, Notes or Biens
 link). It reads Supabase only. Running it twice in a row changes nothing the second time.
 
 Needs NOTION_API_KEY in .env, and the Pipeline and Quartiers databases shared with the

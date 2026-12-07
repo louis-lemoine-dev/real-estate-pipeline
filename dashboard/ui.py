@@ -91,8 +91,20 @@ GLOBAL_CSS = f"""
 }}
 /* Page layout from the design: content starts 34px from the top, 40px side
    margins and 22px between sections (app.py runs every page inside the container
-   keyed "page"). At most 1,360px wide: the canvas says 1,140px, widened (agreed with
-   Louis, 3 Dec 2026) so the charts use more of a wide screen. */
+   keyed "page"). At most 1,360px wide: the canvas says 1,140px, widened so the
+   charts use more of a wide screen. */
+/* Streamlit's top bar is 60px high and painted in the page colour above the content.
+   Community Cloud fills it with its own buttons (Fork, GitHub, Share), so with the
+   design's 34px top padding it hid the page title. The bar is made see-through and
+   lets clicks pass, except on its own buttons and links (the sidebar's reopen button
+   lives there too). */
+[data-testid="stHeader"] {{
+  background: transparent !important;
+  pointer-events: none;
+}}
+[data-testid="stHeader"] :is(button, a, [role="button"]) {{
+  pointer-events: auto;
+}}
 [data-testid="stMainBlockContainer"] {{
   padding: 34px 40px 48px !important;
   max-width: 1360px !important;
@@ -199,14 +211,6 @@ GLOBAL_CSS = f"""
   border-bottom: 1px solid {GRID};
 }}
 [data-testid="stMarkdownContainer"] .tm-table .tm-num {{ text-align: right; }}
-/* The listings table (Opportunities): the design's roomier cells and 12px headers, and a
-   taller scroll area (about 15 rows) so a long list keeps the page short. */
-.tm-table-tall {{ max-height: 700px; }}
-.st-key-{PANEL}listings {{ padding: 10px 14px 8px; gap: 4px; }}
-.st-key-{PANEL}how, .st-key-{PANEL}later {{ gap: 6px; }}
-[data-testid="stMarkdownContainer"] .tm-table-roomy th {{ font-size: 12px; padding: 10px 12px; }}
-[data-testid="stMarkdownContainer"] .tm-table-roomy td {{ padding: 13px 12px; }}
-[data-testid="stMarkdownContainer"] .tm-table-roomy a {{ color: {NAVY}; }}
 /* Key-figure cards in a row all take the height of the tallest, as designed. */
 [data-testid="stHorizontalBlock"]:has(.tm-card) {{ align-items: stretch; }}
 [data-testid="stColumn"]:has(.tm-card) [data-testid="stVerticalBlock"],
@@ -316,7 +320,6 @@ NAV_ICONS = {
         '<rect x="5" y="3" width="14" height="18" rx="2"/>'
         '<path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>'
     ),
-    "app_pages/opportunities.py": '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
 }
 
 

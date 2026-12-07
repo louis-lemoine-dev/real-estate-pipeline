@@ -12,7 +12,7 @@ are still analysed. The official library already retries temporary errors with
 a growing wait (`max_retries`), so there is no hand-written retry loop here.
 
 The model and the effort are parameters, because task 5.3.1 compares models.
-After that comparison Louis chose Sonnet 5.5 at medium effort (5 Dec 2026):
+After that comparison, Sonnet 5.5 at medium effort was chosen:
 DEFAULT_MODEL and DEFAULT_EFFORT.
 The server-side refusal fallback is deliberately not used: a refusal is
 reported as it is, so it is visible in the comparison and never silently served
@@ -35,7 +35,7 @@ from real_estate_pipeline.insights.prompt import OUTPUT_SCHEMA, InsightPrompt
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
-DEFAULT_MODEL = "claude-sonnet-5-5"  # chosen by Louis after the 5.3.1 comparison
+DEFAULT_MODEL = "claude-sonnet-5-5"  # chosen after the 5.3.1 model comparison
 DEFAULT_EFFORT: Effort = "medium"
 MAX_TOKENS = 8000  # thinking is billed as output: leave room for it and the JSON
 MAX_RETRIES = 4  # the library's own retries on rate limits, overload and network errors

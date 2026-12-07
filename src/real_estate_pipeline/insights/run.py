@@ -13,7 +13,7 @@ Joins the Phase 5 pieces, for every live listing that matches the criteria:
 
 **Every live listing is screened, not only the ones the last scrape marked
 "new" or "modified".** The scrape's "modified" means a price change only, while
-Louis wants a new insight whenever anything changes (5 Dec 2026). The
+a new insight is wanted whenever anything changes. The
 fingerprint in step 3 sees every change, and costs nothing for a listing that
 has not changed.
 
@@ -44,7 +44,13 @@ from sqlalchemy.engine import Engine
 
 from real_estate_pipeline.insights.answer import check_answer
 from real_estate_pipeline.insights.comparables import ComparableContext, comparable_contexts
-from real_estate_pipeline.insights.filter import MATCH, NO_MATCH, REVIEW, screen_listings
+from real_estate_pipeline.insights.filter import (
+    MATCH,
+    NO_MATCH,
+    REVIEW,
+    listings_for_insight,
+    screen_listings,
+)
 from real_estate_pipeline.insights.generate import (
     DEFAULT_EFFORT,
     DEFAULT_MODEL,
@@ -112,9 +118,11 @@ class InsightRunResult:
 
     @property
     def cost_usd(self) -> float:
+        """Estimated dollars spent on model calls in this run."""
         return sum(item.cost_usd for item in self.outcomes)
 
     def count(self, outcome: str) -> int:
+        """How many listings ended with `outcome` (one of the outcome constants)."""
         return sum(1 for item in self.outcomes if item.outcome == outcome)
 
 
@@ -147,7 +155,7 @@ def select_matches(stored: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     live = stored.loc[stored["delisted_at"].isna()].copy()
     live["diff_status"] = "new"
     screened = screen_listings(live)
-    return screened, screened.loc[screened["criteria_status"] == MATCH]
+    return screened, listings_for_insight(screened)
 
 
 def process_matches(

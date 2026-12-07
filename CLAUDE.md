@@ -1,6 +1,6 @@
 # Real Estate Pipeline & AI Insights
 
-Solo portfolio project and a real home-buying tool for the Toulon/Var area. It scrapes ParuVendu listings and loads DVF transactions into Supabase (Postgres); later phases add a dashboard, AI investment insights grounded in DVF comparables, a one-way Notion sync and scheduling. Python 3.12, Poetry, SQLAlchemy + psycopg v3, pandas, pytest, Ruff, Pyright, GitHub Actions CI. Repo: `louis-lemoine-dev/real-estate-pipeline`. Notion holds the roadmap and the task write-ups; this repo holds the code and the context files.
+Solo portfolio project and a real home-buying tool for the Toulon/Var area. It scrapes ParuVendu listings and loads DVF transactions into Supabase (Postgres), makes AI investment insights grounded in DVF comparables, syncs them one way into Notion, runs daily on GitHub Actions, and has a public Streamlit dashboard (V1 complete, 6 Dec 2026). Python 3.12, Poetry, SQLAlchemy + psycopg v3, pandas, pytest, Ruff, Pyright, GitHub Actions CI. Repo: `louis-lemoine-dev/real-estate-pipeline`. Notion holds the roadmap and the task write-ups; this repo holds the code and the context files.
 
 ## Start of every session
 1. Read `docs/progress.md` (state and Next steps), then tell Louis in plain English where we are and what the next step is. No step numbers, function names or jargon in that recap.
@@ -15,16 +15,16 @@ Solo portfolio project and a real home-buying tool for the Toulon/Var area. It s
 - **Flag real consequences.** Louis defers to technical recommendations where he lacks experience, but engages when a decision has lasting effects (making the repo public, schema changes, anything hard to undo). Name those consequences before he decides.
 - **Honest over agreeable.** Push back, with reasons, when something looks wrong. He verifies claims and asks "why" before accepting.
 - **Teach directly** in genuinely new territory: why before how, no Socratic quizzing.
-- **Louis is a beginner.** One thing at a time: one instruction per message, at most one question, plain words, and say what each step is for. When something goes wrong, first explain in plain terms what happened and that nothing is lost, then give the one next step. Never run two tasks or two branches in parallel.
+- **Louis is a beginner.** Plain words, and say what each step is for. Ask questions whenever something is unclear (Louis wants them: they confirm Claude understood), with no limit per message. When something goes wrong, first explain in plain terms what happened and that nothing is lost, then give the next step. Parallel threads orchestrated by the project chat are welcome, one task per thread; inside a thread, give one instruction at a time.
 - **Plan across dependencies** before implementing: note which sub-tasks are parallel and which sequential.
 - When Louis must do something himself (restore the Supabase project, enter a passphrase, run a long command), state it as its own explicit numbered step, never buried in prose.
 - He writes English with occasional French: reply in the language of his message.
 
 ## Commands (always through Poetry)
-- Before every PR, all three: `poetry run pytest`, `poetry run ruff check .`, `poetry run pyright` (Ruff and Pyright project-wide, as CI runs them). Format before committing: `poetry run ruff format src tests scripts`.
+- Before every PR, all three: `poetry run pytest`, `poetry run ruff check .`, `poetry run pyright` (Ruff and Pyright project-wide, as CI runs them). Format before committing: `poetry run ruff format .` (CI checks the whole repo, `dashboard/` included).
 - Scripts and scratch files: `poetry run python <script>`. Scratch files are `scratch/scratch_*.py` (gitignored).
-- The DVF load writes to Supabase and takes about 75 minutes for all twelve communes: `poetry run python scripts/load_dvf.py [commune codes]`. Ask Louis to run it in his own terminal, with `caffeinate -i`.
-- Project skills (`.claude/skills/`): `/new-task`, `/open-and-merge-pr`, `/mutation-check`, `/notion-task-page`. They run only when Louis types them.
+- The DVF load writes to Supabase, from Cerema's downloaded file (about 15 seconds): `poetry run python scripts/load_dvf_file.py <zip> [--dry-run]`. Ask Louis to run it in his own terminal. Steps and the monthly release check are in `docs/tools-and-gotchas.md`.
+- Project skills (`.claude/skills/`): `/new-task`, `/open-and-merge-pr`, `/mutation-check`, `/notion-task-page`. Only Louis can start them by typing them; when he has not, read the matching `SKILL.md` and follow its steps anyway (project threads never get them started).
 
 ## Hard rules
 - Never work or commit on `main`. Before editing any file: `git status`, then `git switch -c <prefix>/<name>`, with a prefix from `.claude/rules/git-workflow.md`, from an up-to-date `main`, and show Louis the result.
@@ -39,7 +39,7 @@ One task = one branch = one PR, and only one branch is open at a time. Never sta
 1. **Code** on the task's branch. Run all the checks (pytest, ruff, pyright) and the mutation and real-system checks that apply.
 2. **PR:** push, open the PR, wait for green checks, and summarise the diff for Louis in plain words (`/open-and-merge-pr`, which stops before the merge).
 3. **Notion write-up:** draft it in the chat, Louis approves, then write it to the page (`/notion-task-page`). It names the PR ("PR #n"), not "merged".
-4. **Notes, on the same branch:** `docs/progress.md` (what was built and learned, and that the write-up is on Notion), `docs/decisions.md` for any decision made, `docs/parking-lot.md` for anything left open or resolved. Push, and wait for green checks again.
+4. **Notes, on the same branch** (stale docs are unacceptable, Louis, 6 Dec 2026). `docs/progress.md`: add what was built and learned, and that the write-up is on Notion, under the right phase heading, AND refresh the shared parts: the "Last updated" date, "State in one paragraph", "Next steps" and the phase heading's status. `docs/parking-lot.md`: add what is left open and move what the task settled to Resolved, with the outcome. `docs/decisions.md` for any decision made. Then search `docs/`, `.claude/` and this file for any name the task changed or removed, and fix what is now wrong. Push, and wait for green checks again.
 5. **Merge** only after Louis's explicit yes, then set the task's roadmap row to Done (and fill Scope if empty).
 6. **Only then** propose the next task, and say in one sentence what it is.
 

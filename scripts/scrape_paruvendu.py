@@ -5,7 +5,7 @@ Usage:
     poetry run python scripts/scrape_paruvendu.py --dry-run   # look, write nothing
     poetry run python scripts/scrape_paruvendu.py             # real run
 
-The whole search is read, price band by price band (about 60 requests, one
+The whole search is read, price band by price band (about 55 requests, one
 every 1.5 seconds, so about 2 minutes). If the scrape finds less than 85% of
 the listings the site says it has, nothing is written.
 

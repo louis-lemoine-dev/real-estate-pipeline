@@ -42,18 +42,18 @@ from real_estate_pipeline.analysis.market import (
     summarize_comparables,
 )
 from real_estate_pipeline.dvf.cleaning import clean_transactions
+from real_estate_pipeline.dvf.communes import DEFAULT_COMMUNE_CODES
 from real_estate_pipeline.dvf.load import load_transactions
 from real_estate_pipeline.dvf.models import Transaction
-from real_estate_pipeline.dvf.orchestrator import DEFAULT_COMMUNE_CODES
 
 TOULON = "83137"
 HYERES = "83069"
 
 
-def _transaction(id_mutation: int, **overrides: Any) -> Transaction:
+def _transaction(number: int, **overrides: Any) -> Transaction:
     """A resale apartment in Toulon: 120,000 euros for 60 m2 (2,000 per m2)."""
     base = Transaction(
-        id_mutation=id_mutation,
+        sale_id=str(number),
         date=date(2025, 3, 14),
         year=2025,
         price=120000.0,
@@ -79,7 +79,7 @@ def sqlite_engine() -> Engine:
     Table(
         "transactions",
         metadata,
-        Column("id_mutation", Integer, primary_key=True, autoincrement=False),
+        Column("sale_id", String, primary_key=True),
         Column("date", Date, nullable=False),
         Column("year", Integer, nullable=False),
         Column("price", Float, nullable=True),
@@ -104,7 +104,7 @@ def _store(engine: Engine, *transactions: Transaction) -> None:
 
 
 def _ids(frame: pd.DataFrame) -> list[int]:
-    return [int(i) for i in frame["id_mutation"]]
+    return [int(i) for i in frame["sale_id"]]
 
 
 # --- segments and the pure frame builder: no database ---
@@ -121,7 +121,7 @@ def test_sales_frame_turns_decimal_into_float_and_computes_price_per_m2():
     """Postgres numeric comes back as Decimal; SQLite never shows that."""
     rows = [
         {
-            "id_mutation": 7,
+            "sale_id": 7,
             "date": date(2025, 1, 2),
             "price": Decimal("250000.00"),
             "surface_bati": Decimal("62.50"),
@@ -143,7 +143,7 @@ def test_sales_frame_of_nothing_keeps_its_columns_and_dtypes():
     assert list(frame.columns) == SALES_COLUMNS
     assert frame.empty
     assert frame["price_per_m2"].dtype == "float64"
-    assert frame["id_mutation"].dtype == "int64"
+    assert pd.api.types.is_string_dtype(frame["sale_id"])  # sale ids are text
 
 
 # --- fetch_market_sales: real query behaviour, against in-memory SQLite ---
@@ -309,7 +309,7 @@ def test_an_unknown_segment_is_refused(sqlite_engine: Engine):
 def _sales(*sales: tuple[date, float]) -> pd.DataFrame:
     """A sales frame from (date, price per m2) pairs, each on 100 m2."""
     rows = [
-        {"id_mutation": i, "date": d, "price": ppm2 * 100.0, "surface_bati": 100.0}
+        {"sale_id": i, "date": d, "price": ppm2 * 100.0, "surface_bati": 100.0}
         for i, (d, ppm2) in enumerate(sales, start=1)
     ]
     return _sales_frame(rows)

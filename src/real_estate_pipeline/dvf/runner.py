@@ -1,13 +1,12 @@
 """Load the DVF+ transactions of several communes into Supabase, one at a time.
 
-For each commune: fetch (dvf/orchestrator.py), clean, then upsert with
+For each commune: fetch (the caller's `fetch`, e.g. dvf/cerema_file.py), clean, then upsert with
 load_transactions() in that commune's own transaction. A commune that fails
 is recorded and the run moves on to the next one, so a failure costs only
 itself, and a re-run is safe: communes already loaded come back unchanged.
 
 The runner only accepts the communes of DEFAULT_COMMUNE_CODES, which catches
-a mistyped code before any slow request is made. The orchestrator itself
-stays open to any commune.
+a mistyped code before anything is read.
 """
 
 from __future__ import annotations
@@ -21,13 +20,9 @@ from typing import Literal, get_args
 from sqlalchemy.engine import Engine
 
 from real_estate_pipeline.dvf.cleaning import clean_transactions
+from real_estate_pipeline.dvf.communes import DEFAULT_COMMUNE_CODES
 from real_estate_pipeline.dvf.load import LoadSummary, load_transactions
 from real_estate_pipeline.dvf.models import Transaction
-from real_estate_pipeline.dvf.orchestrator import (
-    DEFAULT_COMMUNE_CODES,
-    RATE_LIMIT_SECONDS,
-    fetch_transactions,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -102,8 +97,8 @@ def _load_one(
 def load_communes(
     codes: Sequence[str],
     engine: Engine,
-    fetch: Callable[[list[str]], list[Transaction]] = fetch_transactions,
-    pause_seconds: float = RATE_LIMIT_SECONDS,
+    fetch: Callable[[list[str]], list[Transaction]],
+    pause_seconds: float = 0,
 ) -> list[CommuneResult]:
     """Load each commune in turn, each in its own transaction.
 
@@ -111,7 +106,7 @@ def load_communes(
     twelve known communes. After that no commune-level failure is raised: it
     is recorded in the returned results and the run continues.
 
-    `fetch` receives a one-element list (`[code]`), so the orchestrator never
+    `fetch` receives a one-element list (`[code]`), so the fetch never
     sleeps inside a call: the courtesy pause between communes happens here.
     """
     to_load = validate_commune_codes(codes)
@@ -126,6 +121,7 @@ def load_communes(
 
 
 def has_failures(results: Sequence[CommuneResult]) -> bool:
+    """True when any commune failed (the script then exits with code 1)."""
     return any(result.status == "failed" for result in results)
 
 
@@ -158,6 +154,6 @@ def format_report(results: Sequence[CommuneResult]) -> str:
     if failed_codes:
         lines.append(
             "Re-run the failed communes with: "
-            f"poetry run python scripts/load_dvf.py {' '.join(failed_codes)}"
+            f"poetry run python scripts/load_dvf_file.py <file> {' '.join(failed_codes)}"
         )
     return "\n".join(lines)

@@ -10,7 +10,7 @@ Each screened listing gets one of three outcomes:
 - "match": every criterion is met. It goes on to the AI step.
 - "review": nothing seen contradicts the criteria, but one of them cannot be
   checked (no surface, so no price per m2; or no room count). It does not go
-  to the AI step, and is kept so it can be shown to Louis, so a possible
+  to the AI step, and is kept so it can be shown to the owner, so a possible
   opportunity is never silently dropped.
 - "no_match": at least one criterion is known to fail.
 

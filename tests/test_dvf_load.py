@@ -40,10 +40,10 @@ from real_estate_pipeline.dvf.models import TRANSACTION_COLUMNS, Transaction
 _REAL_CLASSIFY = _classify
 
 
-def _transaction(id_mutation: int, **overrides: Any) -> Transaction:
+def _transaction(number: int, **overrides: Any) -> Transaction:
     """A complete Transaction; tests only spell out what they care about."""
     base = Transaction(
-        id_mutation=id_mutation,
+        sale_id=str(number),
         date=date(2025, 3, 14),
         year=2025,
         price=250000.0,
@@ -101,10 +101,10 @@ def test_missing_column_raises_naming_it():
         _prepare_transaction_records(cleaned)
 
 
-def test_duplicate_id_mutation_raises():
+def test_duplicate_sale_id_raises():
     cleaned = _cleaned(_transaction(7), _transaction(8), _transaction(7, price=1.0))
 
-    with pytest.raises(ValueError, match=r"duplicate id_mutation.*7"):
+    with pytest.raises(ValueError, match=r"duplicate sale_id.*7"):
         _prepare_transaction_records(cleaned)
 
 
@@ -139,7 +139,7 @@ def test_records_hold_plain_python_types():
 
     record = _prepare_transaction_records(cleaned)[0]
 
-    assert type(record["id_mutation"]) is int
+    assert type(record["sale_id"]) is str
     assert type(record["year"]) is int
     assert type(record["nature_mutation_code"]) is int
     assert type(record["rooms"]) is int
@@ -155,7 +155,7 @@ def test_non_whole_rooms_is_refused_not_truncated():
     cleaned = _cleaned(_transaction(1), _transaction(2, rooms=None))
     cleaned.loc[0, "rooms"] = 2.5
 
-    with pytest.raises(ValueError, match=r"rooms.*id_mutation 1"):
+    with pytest.raises(ValueError, match=r"rooms.*sale_id 1"):
         _prepare_transaction_records(cleaned)
 
 
@@ -184,15 +184,15 @@ def test_classify_splits_new_changed_and_unchanged():
         _cleaned(_transaction(1), _transaction(2, price=260000.0), _transaction(3))
     )
     stored = {
-        1: {**records[0], "price": Decimal("250000.00"), "surface_bati": Decimal("60")},
-        2: {**records[1], "price": Decimal("250000.00")},  # the incoming price differs
+        "1": {**records[0], "price": Decimal("250000.00"), "surface_bati": Decimal("60")},
+        "2": {**records[1], "price": Decimal("250000.00")},  # the incoming price differs
     }
 
     new, changed, unchanged = _classify(records, stored)
 
-    assert [r["id_mutation"] for r in new] == [3]
-    assert [r["id_mutation"] for r in changed] == [2]
-    assert [r["id_mutation"] for r in unchanged] == [1]
+    assert [r["sale_id"] for r in new] == ["3"]
+    assert [r["sale_id"] for r in changed] == ["2"]
+    assert [r["sale_id"] for r in unchanged] == ["1"]
 
 
 # --- load_transactions: real DB behaviour, against in-memory SQLite ---
@@ -210,7 +210,7 @@ def sqlite_engine() -> Engine:
     Table(
         "transactions",
         metadata,
-        Column("id_mutation", Integer, primary_key=True, autoincrement=False),
+        Column("sale_id", String, primary_key=True),
         Column("date", Date, nullable=False),
         Column("year", Integer, nullable=False),
         Column("price", Float, nullable=True),
@@ -231,7 +231,7 @@ def sqlite_engine() -> Engine:
 def _stored(engine: Engine) -> list[dict]:
     table = Table("transactions", MetaData(), autoload_with=engine)
     with engine.connect() as connection:
-        rows = connection.execute(select(table).order_by(table.c.id_mutation)).mappings()
+        rows = connection.execute(select(table).order_by(table.c.sale_id)).mappings()
         return [dict(row) for row in rows]
 
 
@@ -241,7 +241,7 @@ def test_first_load_inserts_every_row(sqlite_engine: Engine):
     summary = load_transactions(cleaned, sqlite_engine)
 
     assert summary == LoadSummary(inserted=3, updated=0, unchanged=0)
-    assert [r["id_mutation"] for r in _stored(sqlite_engine)] == [1, 2, 3]
+    assert [r["sale_id"] for r in _stored(sqlite_engine)] == ["1", "2", "3"]
 
 
 def test_identical_reload_changes_nothing(sqlite_engine: Engine):
@@ -263,12 +263,12 @@ def test_mixed_load_inserts_only_the_new_rows(sqlite_engine: Engine):
     )
 
     assert summary == LoadSummary(inserted=1, updated=0, unchanged=2)
-    assert [r["id_mutation"] for r in _stored(sqlite_engine)] == [1, 2, 3]
+    assert [r["sale_id"] for r in _stored(sqlite_engine)] == ["1", "2", "3"]
 
 
 def test_revised_row_is_updated_and_the_others_are_not(sqlite_engine: Engine):
     load_transactions(_cleaned(_transaction(1), _transaction(2), _transaction(3)), sqlite_engine)
-    before = {r["id_mutation"]: r for r in _stored(sqlite_engine)}
+    before = {r["sale_id"]: r for r in _stored(sqlite_engine)}
 
     summary = load_transactions(
         _cleaned(_transaction(1), _transaction(2, price=260000.0), _transaction(3)),
@@ -276,10 +276,10 @@ def test_revised_row_is_updated_and_the_others_are_not(sqlite_engine: Engine):
     )
 
     assert summary == LoadSummary(inserted=0, updated=1, unchanged=2)
-    after = {r["id_mutation"]: r for r in _stored(sqlite_engine)}
-    assert after[2]["price"] == 260000.0
-    assert after[1] == before[1]
-    assert after[3] == before[3]
+    after = {r["sale_id"]: r for r in _stored(sqlite_engine)}
+    assert after["2"]["price"] == 260000.0
+    assert after["1"] == before["1"]
+    assert after["3"] == before["3"]
 
 
 @pytest.mark.parametrize(
@@ -396,7 +396,7 @@ def test_rows_absent_from_the_input_are_never_deleted(sqlite_engine: Engine):
     summary = load_transactions(_cleaned(_transaction(3)), sqlite_engine)
 
     assert summary == LoadSummary(inserted=0, updated=0, unchanged=1)
-    assert [r["id_mutation"] for r in _stored(sqlite_engine)] == [1, 2, 3]
+    assert [r["sale_id"] for r in _stored(sqlite_engine)] == ["1", "2", "3"]
 
 
 def test_malformed_input_is_refused_and_nothing_is_written(sqlite_engine: Engine):

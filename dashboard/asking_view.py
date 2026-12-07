@@ -20,6 +20,7 @@ from theme import AMBER, MUTED, TERRACOTTA
 from ui import AXIS_STYLE, BEIGE, GRID, WHITE
 
 from real_estate_pipeline.analysis.listings import DPE_LETTERS, ROOM_BUCKETS, ListingStats
+from real_estate_pipeline.common.numbers import optional_float
 
 ROOM_LABELS = {bucket: f"T{bucket}" for bucket in ROOM_BUCKETS} | {ROOM_BUCKETS[-1]: "T5+"}
 DPE_OPTIONS = list(DPE_LETTERS)
@@ -58,10 +59,6 @@ def live_listings_word(count: int) -> str:
     return t_count("common.live_listings", count, count=number(count))
 
 
-def _number(value: object) -> float | None:
-    return None if value is None or pd.isna(value) else float(value)  # type: ignore[arg-type]
-
-
 def segment_figures(stats: ListingStats, commune_code: str, segment: str) -> SegmentFigures | None:
     """The row of listing_stats for this commune and type, or None if it has no listing."""
     table = stats.by_segment
@@ -74,9 +71,9 @@ def segment_figures(stats: ListingStats, commune_code: str, segment: str) -> Seg
     return SegmentFigures(
         live_count=int(row["live_count"]),
         with_surface_count=int(row["with_surface_count"]),
-        median=_number(row["median_price_per_m2"]),
-        q25=_number(row["q25_price_per_m2"]),
-        q75=_number(row["q75_price_per_m2"]),
+        median=optional_float(row["median_price_per_m2"]),
+        q25=optional_float(row["q25_price_per_m2"]),
+        q75=optional_float(row["q75_price_per_m2"]),
         low_sample=bool(row["low_sample"]),
         listings_with_price_drop=int(row["listings_with_price_drop"]),
         price_drop_events=int(row["price_drop_events"]),

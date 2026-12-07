@@ -32,7 +32,7 @@ ASKING_PRICES = (3000.0, 3400.0, 3800.0)
 
 def _sold(*prices: float, commune: str = TOULON, segment: str = "apartment", min_sample=30):
     rows = [
-        {"id_mutation": i, "date": date(2025, 6, 1), "price": p * 100.0, "surface_bati": 100.0}
+        {"sale_id": i, "date": date(2025, 6, 1), "price": p * 100.0, "surface_bati": 100.0}
         for i, p in enumerate(prices, start=1)
     ]
     return summarize_comparables(

@@ -1,30 +1,30 @@
 # Tools, commands and gotchas
 
-_Last updated: 8 November 2026. Reference material: tooling in use, commands, and hard-won gotchas. Principles and rules are in `CLAUDE.md` and `.claude/rules/`._
+_Last updated: 6 December 2026. Reference material: tooling in use, commands, and hard-won gotchas. Principles and rules are in `CLAUDE.md` and `.claude/rules/`._
 
 ## The twelve communes (Métropole Toulon Provence Méditerranée)
 
-| Code | Commune | API count |
+| Code | Commune | Sales stored (6 Dec 2026, by first commune listed) |
 |---|---|---|
-| 83034 | Carqueiranne | 3,159 |
-| 83047 | La Crau | 3,843 |
-| 83062 | La Garde | 6,080 |
-| 83069 | Hyères | 18,108 |
-| 83090 | Ollioules | 3,023 |
-| 83098 | Le Pradet | 3,080 |
-| 83103 | Le Revest-les-Eaux | 773 |
-| 83126 | La Seyne-sur-Mer | 17,859 |
-| 83129 | Six-Fours-les-Plages | 13,529 |
-| 83137 | Toulon | 47,296 |
-| 83144 | La Valette-du-Var | 6,320 |
-| 83153 | Saint-Mandrier-sur-Mer | 2,499 |
+| 83034 | Carqueiranne | 3,274 |
+| 83047 | La Crau | 3,967 |
+| 83062 | La Garde | 6,271 |
+| 83069 | Hyères | 18,811 |
+| 83090 | Ollioules | 3,136 |
+| 83098 | Le Pradet | 3,184 |
+| 83103 | Le Revest-les-Eaux | 798 |
+| 83126 | La Seyne-sur-Mer | 18,587 |
+| 83129 | Six-Fours-les-Plages | 13,979 |
+| 83137 | Toulon | 49,033 |
+| 83144 | La Valette-du-Var | 6,522 |
+| 83153 | Saint-Mandrier-sur-Mer | 2,601 |
 
-Defined once in `dvf/orchestrator.py` (`DEFAULT_COMMUNE_CODES`); the runner accepts only these.
+Defined once in `dvf/communes.py` (`DEFAULT_COMMUNE_CODES`); the loader and the market queries accept only these. 54 more sales (130,217 in total) have a neighbouring commune listed first: stored, never returned.
 
 ## Commands
 
 - Checks, all three before every PR: `poetry run pytest`, `poetry run ruff check .`, and project-wide `poetry run pyright` (matches CI; a scoped run hides errors). Ruff: line length 100, rules E/F/I/UP/B/SIM, target py312.
-- Load DVF into Supabase: `poetry run python scripts/load_dvf.py [commune codes]` (no codes = all twelve; about 75 minutes; use `caffeinate -i` so the Mac does not sleep). Safe to re-run: unchanged rows are left alone.
+- Load DVF into Supabase from Cerema's file: `poetry run python scripts/load_dvf_file.py <zip> [commune codes] [--dry-run]` (about 15 seconds; see "Loading DVF from Cerema's file" below). Safe to re-run: unchanged rows are left alone.
 - Scrape ParuVendu into Supabase (all of Toulon, by price band): `poetry run python scripts/scrape_paruvendu.py [--dry-run]`. The real run writes to the database (ask Louis first); `--dry-run` writes nothing. Safe to re-run. About 53 requests, 2 minutes. It refuses to write below 85% of the site's own total.
 - Apply a migration: `poetry run python scripts/apply_migration.py db/migrations/<file>.sql`. The script splits the file on every `;`, so a semicolon inside a migration comment can break it (a `;` at the very end of a comment line is harmless).
 - Scratch scripts: `scratch/scratch_*.py` (gitignored, never collected by pytest), run with `poetry run python`, read-only unless they write and clean up after themselves.
@@ -52,7 +52,7 @@ Defined once in `dvf/orchestrator.py` (`DEFAULT_COMMUNE_CODES`); the runner acce
 - **Notion MCP tools:** `notion-search`, `notion-fetch` (page ID or full URL), `notion-update-page` (`replace_content` replaces the whole body; `insert_content` with `position: {type: end}` appends), `notion-create-pages`, `notion-query-data-sources`, `notion-move-pages`, `notion-update-data-source`.
 - **GitHub CLI (`gh`):** repo creation, PR management, branch protection, run log inspection.
 - **CI:** three parallel jobs (Ruff, Pyright, pytest) on push and PRs to `main`; `actions/checkout@v7`, `actions/setup-python@v7`, `actions/cache@v5`. Branch protection on `main`: all three checks required, `enforce_admins: true`, no force pushes, branch must be up to date, 0 mandatory approvals.
-- **DVF+ API:** `apidf-preprod.cerema.fr`, a beta/preprod endpoint with real unreliability. `fields=all` is required for the room-count bucket fields; `http://` to `https://` normalisation is needed on pagination links.
+- **DVF+ API (no longer used, code removed 6 Dec 2026):** `apidf-preprod.cerema.fr` was a beta/preprod endpoint with real unreliability (timeouts, 502s, no October 2026 data). The load now reads Cerema's file instead (see `decisions.md`).
 - HackerRank is used for Python practice alongside each roadmap phase.
 
 ## Technical gotchas
@@ -96,3 +96,9 @@ Defined once in `dvf/orchestrator.py` (`DEFAULT_COMMUNE_CODES`); the runner acce
 
 - Page content is stored with inline markup (`<b>`, `<code>`): an `old_str` for `update_content` must match the stored markup, not the plain-text rendering. Fetch the page first to see its literal form.
 - For an authoritative list of steps, query the roadmap database (`notion-query-data-sources` on its `collection://` URL with `SELECT "Step", "Status", ... WHERE "Phase" = '...'`). Relying on `notion-search` or a parent page's children once hid a whole step (3.4).
+
+## Loading DVF from Cerema's file (6 Dec 2026)
+- Download `DVF_PLUS_<year>_<n>_CSV_R093_ED<..>.zip` (region 93, PACA, about 142 MB) from Cerema's open-data page (cerema.app.box.com/v/dvfplus-opendata, then the latest release folder, csv, R93). Then: `poetry run python scripts/load_dvf_file.py <zip> --dry-run` (reads, writes nothing), then without `--dry-run` to load. Safe to re-run.
+- The CSV is `|`-separated, no quoting, one row per sale, `valeurfonc` empty when the price is missing, `vefa` the text "True"/"False". Reader: `dvf/cerema_file.py`.
+- `apply_migration.py` splits a file on every `;`, comments included. Never put a `;` in a migration comment (`tests/test_migration_files.py` checks it).
+- A script that lives only on a feature branch cannot be run from `main`: run it from a worktree with `PYTHONPATH=<worktree>/src`.

@@ -42,7 +42,7 @@ LATEST = date(2025, 12, 31)
 def _trend(*sales: tuple[date, float], period: str = "year") -> pd.DataFrame:
     """A trend built by the real functions, from (date, price per m2) pairs on 100 m2."""
     rows = [
-        {"id_mutation": i, "date": d, "price": ppm2 * 100.0, "surface_bati": 100.0}
+        {"sale_id": i, "date": d, "price": ppm2 * 100.0, "surface_bati": 100.0}
         for i, (d, ppm2) in enumerate(sales, start=1)
     ]
     return median_price_per_m2_by_period(_sales_frame(rows), period)

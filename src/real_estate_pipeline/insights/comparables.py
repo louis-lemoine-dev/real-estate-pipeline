@@ -5,7 +5,7 @@ listing that passed the criteria filter (filter.py) gets the sold prices of
 similar homes, and a short text block that hands them to the model.
 
 **Similar means: same commune and type, a surface within 10 m2 of the
-listing's, over the latest 12 months of data** (Louis approved, 5 Dec 2026).
+listing's, over the latest 12 months of data**.
 Size matters because small flats sell for more per m2: in Toulon in 2025 the
 median studio (1 room) sold for about 3,190 EUR/m2 against 2,690 for all
 apartments, so comparing a studio with every apartment would make it look
@@ -49,6 +49,7 @@ from real_estate_pipeline.analysis.market import (
     latest_sale_date,
     summarize_comparables,
 )
+from real_estate_pipeline.common.numbers import optional_float
 
 SURFACE_TOLERANCE_M2 = 10.0  # a 25 m2 listing is compared with sales of 15 to 35 m2
 WINDOW_MONTHS = 12
@@ -60,7 +61,7 @@ MIN_SAMPLE = DEFAULT_MIN_SAMPLE  # below this many sales the sample is flagged a
 class ComparableSale:
     """One past sale shown to the model as an example."""
 
-    id_mutation: int
+    sale_id: str
     date: date
     surface_m2: float
     price: float
@@ -86,12 +87,6 @@ class ComparableContext:
     stats: ComparableStats
     gap_pct: float | None
     examples: tuple[ComparableSale, ...]
-
-
-def _number(value: Any) -> float | None:
-    if value is None or pd.isna(value):
-        return None
-    return float(value)
 
 
 def _sale_date(value: Any) -> date:
@@ -131,11 +126,11 @@ def sales_in_band(sales: pd.DataFrame, surface: float, tolerance: float) -> pd.D
 def closest_examples(band: pd.DataFrame, surface: float, count: int) -> tuple[ComparableSale, ...]:
     """At most `count` sales, closest in surface first, then the most recent, then by id."""
     ordered = band.assign(_distance=(band["surface_bati"] - surface).abs()).sort_values(
-        ["_distance", "date", "id_mutation"], ascending=[True, False, True]
+        ["_distance", "date", "sale_id"], ascending=[True, False, True]
     )
     return tuple(
         ComparableSale(
-            id_mutation=int(row["id_mutation"]),
+            sale_id=str(row["sale_id"]),
             date=_sale_date(row["date"]),
             surface_m2=float(row["surface_bati"]),
             price=float(row["price"]),
@@ -167,8 +162,8 @@ def build_context(
             here), or an unknown commune or type.
     """
     commune, segment = listing_key(listing)
-    surface = _number(listing.get("surface_m2"))
-    price = _number(listing.get("price"))
+    surface = optional_float(listing.get("surface_m2"))
+    price = optional_float(listing.get("price"))
     if surface is None or surface <= 0:
         raise ValueError(f"Listing {listing.get('id')}: needs a surface above 0 m2")
     if price is None or price <= 0:

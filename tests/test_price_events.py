@@ -2,18 +2,14 @@
 
 from __future__ import annotations
 
-from unittest.mock import patch
-
 import pandas as pd
 import pytest
 from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import IntegrityError
 
 from real_estate_pipeline.paruvendu.price_events import (
     _prepare_price_change_event_records,
     compute_price_deltas,
-    insert_price_change_events,
     write_price_change_events,
 )
 
@@ -218,7 +214,7 @@ def test_prepare_events_no_modified_rows_returns_empty_list():
     assert records == []
 
 
-# --- insert_price_change_events: real DB behavior, against in-memory SQLite ---
+# --- write_price_change_events: real DB behavior, against in-memory SQLite ---
 
 
 @pytest.fixture
@@ -238,88 +234,6 @@ def sqlite_events_engine() -> Engine:
     )
     metadata.create_all(engine)
     return engine
-
-
-def test_insert_events_returns_zero_when_nothing_to_insert(
-    sqlite_events_engine: Engine,
-):
-    classified = _classified(
-        [
-            {
-                "id": "L1",
-                "price": 100000,
-                "diff_status": "unchanged",
-                "old_price": pd.NA,
-                "delta_eur": pd.NA,
-                "delta_pct": pd.NA,
-            }
-        ]
-    )
-
-    count = insert_price_change_events(classified, sqlite_events_engine)
-
-    assert count == 0
-
-
-def test_insert_events_writes_rows_and_returns_count(sqlite_events_engine: Engine):
-    classified = _classified(
-        [
-            {
-                "id": "L1",
-                "price": 145000,
-                "diff_status": "modified",
-                "old_price": 150000,
-                "delta_eur": -5000,
-                "delta_pct": -3.33,
-            },
-            {
-                "id": "L2",
-                "price": 210000,
-                "diff_status": "modified",
-                "old_price": 200000,
-                "delta_eur": 10000,
-                "delta_pct": 5.0,
-            },
-        ]
-    )
-
-    count = insert_price_change_events(classified, sqlite_events_engine)
-
-    assert count == 2
-    with sqlite_events_engine.connect() as connection:
-        rows = connection.exec_driver_sql(
-            "SELECT listing_id, old_price, new_price FROM price_change_events ORDER BY listing_id"
-        ).fetchall()
-    assert rows == [("L1", 150000, 145000), ("L2", 200000, 210000)]
-
-
-def test_insert_events_integrity_error_not_retried(
-    monkeypatch: pytest.MonkeyPatch, sqlite_events_engine: Engine
-):
-    classified = _classified(
-        [
-            {
-                "id": "L1",
-                "price": 145000,
-                "diff_status": "modified",
-                "old_price": 150000,
-                "delta_eur": -5000,
-                "delta_pct": -3.33,
-            }
-        ]
-    )
-
-    def always_integrity_error(*args, **kwargs):
-        raise IntegrityError("simulated constraint violation", {}, Exception("bad"))
-
-    monkeypatch.setattr(sqlite_events_engine, "begin", always_integrity_error)
-    with (
-        patch("real_estate_pipeline.common.db.time.sleep") as mock_sleep,
-        pytest.raises(IntegrityError),
-    ):
-        insert_price_change_events(classified, sqlite_events_engine)
-
-    mock_sleep.assert_not_called()
 
 
 # --- write_price_change_events: runs inside a transaction the caller owns ---
@@ -389,3 +303,36 @@ def test_write_events_returns_zero_when_nothing_modified(
         written = write_price_change_events(connection, unchanged)
 
     assert written == 0
+
+
+def test_write_events_writes_rows_and_returns_count(sqlite_events_engine: Engine):
+    classified = _classified(
+        [
+            {
+                "id": "L1",
+                "price": 145000,
+                "diff_status": "modified",
+                "old_price": 150000,
+                "delta_eur": -5000,
+                "delta_pct": -3.33,
+            },
+            {
+                "id": "L2",
+                "price": 210000,
+                "diff_status": "modified",
+                "old_price": 200000,
+                "delta_eur": 10000,
+                "delta_pct": 5.0,
+            },
+        ]
+    )
+
+    with sqlite_events_engine.begin() as connection:
+        count = write_price_change_events(connection, classified)
+
+    assert count == 2
+    with sqlite_events_engine.connect() as connection:
+        rows = connection.exec_driver_sql(
+            "SELECT listing_id, old_price, new_price FROM price_change_events ORDER BY listing_id"
+        ).fetchall()
+    assert rows == [("L1", 150000, 145000), ("L2", 200000, 210000)]

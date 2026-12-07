@@ -38,20 +38,6 @@ def _get_class_list(tag: Tag) -> list[str]:
     return value if isinstance(value, list) else []
 
 
-def is_lazyload_bloc(card: Tag) -> bool:
-    """
-    Check whether a blocAnnonce card is a JS-populated recommendation
-    widget rather than a real listing.
-
-    These cards carry an extra "lazyload_bloc" class and arrive empty
-    in the raw server HTML (no price, no real data) — see 2.1.2.4
-    investigation notes. They must be filtered out before any parsing
-    is attempted, or they'll produce crashes or garbage records.
-    """
-    card_classes = _get_class_list(card)
-    return "lazyload_bloc" in card_classes
-
-
 def extract_id(card: Tag) -> str | None:
     """
     Extract the listing's unique ID from the card's data-id attribute.
@@ -103,9 +89,8 @@ def extract_type_rooms_surface(card: Tag) -> tuple[str | None, int | None, float
     title_text = _get_attr_str(link, "title") if isinstance(link, Tag) else None
 
     if not title_text:
-        # TODO: fall back to parsing the <span> with type/surface/location
-        # text if we ever encounter a card where `title` is missing.
-        # Not yet needed - title has held on every real card seen so far.
+        # Every real card seen so far has a title. Without one, the caller gets
+        # three Nones rather than a guess from the multi-node <span>.
         return None, None, None
 
     return _parse_title_text(title_text)
@@ -414,7 +399,7 @@ def parse_page(html: str) -> list[Listing]:
 
     Finds every blocAnnonce card in the page, parses each one via
     parse_listing_card, and filters out any that come back as None
-    (lazyload_bloc widgets, or cards missing a required field).
+    (cards missing a required field).
     """
     soup = BeautifulSoup(html, "html.parser")
     cards = soup.find_all("div", class_="blocAnnonce")

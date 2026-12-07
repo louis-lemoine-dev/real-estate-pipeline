@@ -5,7 +5,7 @@ Two things, both optional and both safe to fail:
 - `github_summary`: the run as Markdown for the run's summary page on GitHub
   (the file named by `GITHUB_STEP_SUMMARY`), failures first.
 - `ping_watchdog`: a check-in with a missed-run watchdog (healthchecks.io style).
-  The watchdog emails Louis when no check-in arrives in time, which covers a run
+  The watchdog emails the owner when no check-in arrives in time, which covers a run
   that never started (schedule disabled, GitHub outage), the one case GitHub's own
   failure email cannot cover.
 

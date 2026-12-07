@@ -1,6 +1,6 @@
 """The Toulon neighbourhoods the model may name (roadmap 5.3.0 and 5.4.4).
 
-A copy of Louis's Notion "Quartiers" database: the "Quartier" title and its
+A copy of the owner's Notion "Quartiers" database: the "Quartier" title and its
 "Alias / Secteurs" spellings, 22 areas, all in Toulon (read on 5 Dec 2026,
 after 5.3.0 completed the list). It is kept in code because reading Notion at
 run time would need a Notion key, which is Phase 6 work.

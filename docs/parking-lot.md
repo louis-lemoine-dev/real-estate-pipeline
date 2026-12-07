@@ -1,120 +1,75 @@
 # Open questions & parking lot
 
-_Last updated: 5 December 2026. Items resolved since the 3 November version are listed at the end, with the outcome._
+_Last updated: 6 December 2026 (V1 review: open items regrouped by topic, finished ones moved to Resolved). Each task updates this file in its own PR: add what it leaves open, and move what it settles to Resolved with the outcome._
 
 ## Open
 
-### New since 5 December 2026 (7.2, daily run on GitHub)
-- **No real (writing) run from GitHub yet.** Do the first one with the "Run workflow" button, box unticked, with Louis's go (7.1.3), before relying on the schedule; the schedule makes a real run from the morning after the merge.
-- **Masking of a project id inside an error message is still unexercised:** the 7.4.3 test showed the database user is plain `postgres` (no id to hide) and the error leaks nothing private; the mask step only matters if the URL ever changes to a `postgres.<id>` user.
-- **GitHub disables the schedule after 60 days without repo activity** (public repo): re-enable it in the Actions tab after a long pause (7.2.3).
+### Daily run (Phase 7)
+- **The scheduled run of 6 Dec 2026 (05:17 UTC) never started,** although the workflow was enabled and the cron unchanged; cause unknown (a GitHub drop, or the disable/enable pause test). The 7 Dec run decides: if it is missing too, re-commit the workflow (PR #82, 7.2.3). The missed-run watchdog (healthchecks.io) needs one look after the first scheduled run.
+- **The dry run of the whole chain is partial by design:** the insight stage sees the database as before the scrape, so listings a real run would add are not shown.
+- **GitHub disables the schedule after 60 days without repo activity** (public repo): re-enable it in the Actions tab after a long pause.
+- **Masking of a Supabase project id inside an error message is unexercised:** the database user is plain `postgres`, so there is no id to hide; the mask step matters only if the URL ever changes to a `postgres.<id>` user. The raw connection error does print the pooler's public address.
+- **V1 review follow-up waiting for PR #82:** `pipeline.py` still has an unused "not built yet" stage slot (all three stages are built) and public result classes without docstrings.
+- **After a pause, listings that went during it get the resume date as `delisted_at`** (days on market overstated), and the insight backlog is spread over several runs by the $1 cap.
 
-### New since 5 December 2026 (6.3, sync run)
-- **A card deleted in Notion comes back on the next run.** Use Triage "Écarté" to set a listing aside; a "hidden" rule could be added if deleting turns out to be a habit.
-- **A listing that stops matching the criteria keeps its card and is no longer updated** (only listings with a successful insight are read). Decide whether such a card should be marked, if it happens.
-- **A listing whose later insight attempts all fail keeps showing its last good insight,** because the newest `ok` insight is used.
+### Sales data (DVF)
+- **Next release: load it by hand** with `scripts/load_dvf_file.py` when the monthly release watch emails (Cerema publishes about twice a year). After loading, update the constants in `dvf/release_watch.py`. The watch reads the data.gouv.fr dataset date, a weak signal: expect an occasional false alarm.
+- **The download stays manual:** whether Cerema's Box folder can be fetched from GitHub is untested.
+- **The loader never deletes.** DGFiP's own files keep only five years; if a later file drops old sales, ours stay. Decide then whether that matters.
+- **`clean_transactions([])` raises `KeyError: 'price'`** (an empty list gives a DataFrame with no `price` column). The runner skips an empty commune, so it is harmless today.
+- **Multi-commune and multi-parcel sales labelled as single-unit sales:** root cause unresolved. `commune_code` is the first commune listed; 54 sales have a first commune outside the twelve (checked 6 Dec 2026; stored, never returned by the market queries).
+- **Our sale counts are lower than public sites' for the same medians** (Toulon apartments 2025: 2,582 here, about 3,000 elsewhere, medians within 1 %). We keep only ordinary resales with a built surface; not a sign of an error.
+- **New-build has no usable price per m² since 2019** (no built surface), so it is left out. A yearly count of new-build sales could be a dashboard extra.
 
-### New since 5 December 2026 (7.1, daily run)
-- **The dry run of the whole chain is partial by design:** the insight stage sees the database as before the scrape, so listings a real run would add are not shown. A full check of the chain is a real run (7.1.3).
-- **The check of the database uses one `SELECT 1`;** a paused Supabase project (free tier, about a week idle) fails there with a connection error. 7.2.3 should confirm that error is clear after a long pause.
-- **Failure alerts (7.4, PR #80):** GitHub's failure email works (confirmed). The missed-run watchdog needs one look after the first scheduled run: healthchecks.io must show the check as up.
+### Listings (ParuVendu)
+- **Duplicate and re-post listings.** About 7% of live listings share type, rooms, surface and price under different ids, and re-posts come back under new ids. They inflate counts, distort days on market, and each gets its own insight (cheap; decided at 5.4). Certainty is impossible (two flats of one building can match). Proposed as the next task, design first.
+- **Some locations carry extra text** ("(534€/m²) Toulon (83)", "Immeuble 466 m 2 Toulon (83)"), so no commune is found for them (about 22 land and building listings; no apartment). Fix in `extract_location` if a land criterion or those types are ever needed.
+- **"Gone" does not mean "sold".** Idea: check a listing's own page before marking it gone. Tune the two-misses threshold with the reinstated counts from the daily runs.
+- **A listing with no price is never stored** (1 of 781 on 5 Dec 2026).
+- **The first full run dated about 580 listings "first seen" 5 Dec 2026;** they were on the market before. Harmless after a few weeks of daily runs.
+- **Price-drop figures and the month price after a change are checked by tests only.** Real price-change events now exist (3 on 5 Dec 2026, more from the daily runs): compare the figures with the database once there are a few dozen.
+- **Asking prices exist only for Toulon** (and one house in Le Revest). Decide whether to scrape other communes.
+- **ParuVendu's terms forbid copying the site's content, photos included.** Photo links are sent to the model and shown in Louis's private Notion cards, never republished. Photo links can rot (cached about 90 days); nothing re-checks them.
 
-### New since 5 December 2026 (6.2.2, card content)
-- **The insight text is English under French headings.** Decide whether to switch the insight to French (a Phase 5 prompt change; redoing the 13 insights costs about $0.31).
-- **Photos are hotlinks to ParuVendu images.** Check on the first real cards (6.2.3) that Notion keeps showing them; if not, the fallback is a link to the listing.
-- **The sync cannot see the "Bien" field** (Biens is not shared with it, on purpose). Nothing to do unless a task ever needs to read it.
+### Insights and Notion
+- **The insight text is English under French Notion headings.** Decide whether to switch the insight to French (a prompt change; redoing the 13 insights costs about $0.31).
+- **Sonnet may be generous** (27 of 39 "attractive" in the comparison, 8 of 13 in the first real run). Check against Louis's own judgement on the cards.
+- **The neighbourhood list is a copy of Notion** (`insights/quartiers.py`): a quarter added or renamed in Notion must be copied there, or the model can only answer "unknown". The sync could read it from Notion instead.
+- **Corrections made by the answer check are only printed,** not stored. Add a column if they turn out to matter.
+- **Old insight rows are never pruned.** Fine for a few dozen listings.
+- **A card deleted in Notion comes back on the next run** (use Triage "Écarté" instead). **A listing that stops matching keeps its card,** no longer updated. **A listing whose later attempts all fail keeps its last good insight.**
+- **Photos in Notion are hotlinks;** if Notion stops showing them, the fallback is a link to the listing. **The sync cannot see the "Bien" field** (not shared, on purpose).
 
-### New since 5 December 2026 (6.2.1, Notion client)
-- **A create that fails with an unclear error may still have made the card.** The client never repeats it; the listing is marked failed and the next run's check by ID ParuVendu must find the card before creating another (6.3). Do not skip that check.
-- **Field names are checked against the live database only by hand so far.** A test that compares the field-name constants with Notion's real fields is planned for 6.2.2.
-- **The Quartiers list is still a copy in `insights/quartiers.py`;** the sync can now read it from Notion (the connection is shared with Quartiers). Decide at 6.2.2 whether to switch.
+### Dashboard
+- **Public since 6 Dec 2026 (PR #85), aggregates only:** no individual listing, link or photo; keep it that way (ParuVendu's terms). The app sleeps after 12 hours without a visit (accepted). The Inter font comes from Google Fonts. Branch `feat/public-dashboard`: Louis deletes it after the app is switched to `main`.
+- **Area within Toulon (Mourillon versus Pont-du-Las):** sold data stores only the commune and listing cards say only "Toulon (83)". To research: whether Cerema's file has a finer field (cadastral section). The design shows the filter greyed out.
+- **The Check a price range does not adjust for size** (commune per-m² figures times the surface); small flats usually sell for more per m².
+- **The stylesheet relies on Streamlit internals** (`data-testid` names, keyed-container classes, the top-bar rule, the CSS-placed language dropdown, a sidebar rule on `[data-baseweb="select"]` that probably no longer applies). Re-check with the Playwright screenshots after any Streamlit upgrade (pinned to 1.67.x).
+- **Small design gaps:** page 2's subtitle and banner, "All types / All communes" on page 3, the low-sample tag on page 3's monthly chart, dashed low-sample stretches on page 1, the logo text as an image, "Collecting since" shows the month only, the monthly listing count can sit above the top gridline, typing in the closed language dropdown filters invisibly.
+- **The page check against Postgres is a scratch script** (`scratch/scratch_validate_426.py`, gitignored); worth re-running after a DVF load or a Streamlit upgrade.
+- **Listings of other types get no price statistics** (buildings, parking): belongs with building-level analysis (V2).
 
-### New since 5 December 2026 (5.4.4, end-to-end run)
-- **The neighbourhood list is a copy of Notion** (`insights/quartiers.py`). A quarter added or renamed in Notion must be copied there, or the model can only answer "unknown" for it. Phase 6 could read it from Notion instead.
-- **The run is started by hand** (`scripts/run_insights.py`). Running it after each scrape belongs to Phase 7.
-- **Corrections made by the answer check are only printed,** not stored (no column). None happened in the first real run; add a column if they turn out to matter.
+### README
+- **The README's numbers go stale** (tests 1,652, 130,217 sales, 13 studios, 4 dashboard pages, screenshots of 6 Dec 2026): refresh them when a PR changes one of them. A script that fills them in was considered and left out as overkill.
 
-### New since 5 December 2026 (5.3.1, model comparison)
-- **Sonnet may be generous** (27 of 39 "attractive"; 8 of 13 in the first real run, 5.4.4). Check against Louis's own judgement once real insights reach Notion.
-
-### New since 5 December 2026 (5.4, insight storage)
-- **Old rows are never pruned.** Fine for a few dozen listings; revisit if the table grows into the thousands.
-
-### New since 5 December 2026 (5.1, criteria filter)
-- **Re-posts would be analysed and paid for twice.** In the real check, two pairs of matching studios share surface and price under different ids (1296447741 / 1298153823, 20 m² at 58,164 €; 1297703690 / 1297241656, 28 m² at 67,000 €). Same issue as "Duplicate and re-post listings" below (the next proposed task); certainty is impossible (Louis: two flats of one building can share area and price), so decide at 5.4 whether a likely re-post reuses an existing insight. **Decided at 5.4 (PR #70): for now a re-post gets its own insight (cheap); revisit when re-post detection exists.**
-- **22 live Terrain/"Vente" listings carry a price before the commune** ("(534€/m²) Toulon (83)"), so `commune_code_from_location` finds no commune for them. No apartment is affected, so the studio filter is not hurt; it matters for a land criterion and for the dashboard's commune matching. Fix in the parser (`extract_location`).
-- **The insight must follow any change to a listing, not only its price** (Louis, 5 Dec 2026), while the diff's "modified" means price only. **Resolved at 5.4.2 (PR #70): the fingerprint covers every fact the model sees, so any change regenerates.**
-
-### New since 4 December 2026 (4.2.9, French/English)
-- **The language dropdown is placed by CSS** (still true after 4.2.9c) (absolute position in the logo row, flags found through the list's `aria-label` and option order). A Streamlit upgrade can move or break it without any test failing; check it with the Playwright screenshots, as for the menu icons.
-- **Typing in the closed dropdown filters the list invisibly** (the box's own text is painted transparent so the flag and code show instead). Harmless with two languages; revisit if the list grows.
-
-### New since 5 December 2026 (4.0.4, photo links)
-- **Photo links can rot.** A link works while the listing is live and the image proxy keeps it (cached about 90 days); nothing re-checks old links. Fine while the insights only read live listings, to revisit if photos are ever shown for delisted ones.
-- **ParuVendu's terms forbid copying the site's content, photos included** (the same clause technically covers the text we already scrape). Links only and private use keep us at the lightest end; do not republish photos, and think again before the dashboard goes public.
-- **Photos are not yet used.** The insights thread will read them (sending the links to the model is a lighter use than republishing, but still outside the terms); the model should treat what it sees as "visible in photos", not fact.
-
-### New since 5 December 2026 (4.0.3, full Toulon coverage)
-- **Duplicate and re-post listings.** 28 pairs of live listings (56, about 7%) share type, rooms, surface and price under different ids, often consecutive (one agency posting twice); re-posts also come back under new ids after the old one goes. They inflate the counts and would reach the Phase 5 AI step as "new". Proposed as the next task (design first).
-- **Some locations carry extra text:** land and building listings show "(534€/m²) Toulon (83)" or "Immeuble 466 m 2 Toulon (83)" as their location (5 of 780 live). Check whether the commune matching of the listing statistics handles them (they have no segment today, so the figures are probably unaffected).
-- **The first full run dated about 580 listings "first seen" 5 Dec 2026.** Monthly listing charts and "newest first" treat them as new that day; they were on the market before. Harmless after a few runs; mention it if the charts look odd for December 2026.
-- **A listing with no price is never stored** (the parser skips it, and price bands cannot reach it): 1 of 781 on 5 Dec 2026.
-
-
-### New since 3 December 2026 (4.2.7, Check a price)
-- **The range does not adjust for size.** Totals are the commune's per-m² figures times the surface (decided in the design), but small flats usually sell for more per m² than large ones, so for a studio or a very large property the range can sit off. The sold-price functions do not filter by surface today; Opportunities (4.2.8) needs a size filter anyway, so look at a surface band for Check a price then.
-- **A sidebar style rule probably no longer applies** (confirmed 4 Dec 2026: the language dropdown's page has no `data-baseweb="select"` element). `ui.py` sets the sidebar drop-downs' text through `[data-baseweb="select"]`, but Streamlit 1.67 builds a selectbox as a react-aria "group" without that attribute (found while styling page 4). Not checked on pages 1 to 3: compare their sidebar text size with the design, and fix or remove the rule.
-
-### New since 3 December 2026 (4.2.6, checking the pages)
-- **Our sale counts are lower than public sites' for the same medians.** Toulon apartments 2025: 2,582 sales here, about 3,000-3,100 on Habity and stephanelarue.com, while the medians agree within 1 % (2,692 against 2,672-2,713). We keep only ordinary resales of type 121 with a built surface; their rules are not published. Not a sign of an error; look into it only if a count ever matters on its own.
-- **The page check is a scratch script only** (`scratch/scratch_validate_426.py`, gitignored, so not in the repo). It would be worth running again after the next DVF load (4.2.10) or a Streamlit upgrade. Decide then whether to turn it into a committed script.
-
-### New since 2 December 2026 (dashboard design)
-- **Area within Toulon (Mourillon versus Pont-du-Las).** Louis's priority for comparing like with like. Sold data stores only the commune; listing cards say only "Toulon (83)". To research: whether the listing description or the listing's own page names the area, and whether the DVF+ API offers a finer field (cadastral section). The design shows the filter greyed out until then.
-- **Check for the October 2026 DVF release (4.2.10): step one done on 3 Dec 2026, the API has NOT picked it up yet.** DGFiP published its October release on 12 Oct 2026, and Cerema announced "DVF+ open-data 2026.2" on 15 Oct 2026 (January 2014 to 30 June 2026, with a warning that the latest quarters are incomplete), but as downloadable files (SQL dump, GeoPackage, CSV, GeoParquet); the announcement does not mention the API. A read-only count check (first page of each of the twelve communes, nothing written) gave **exactly the recorded counts for all twelve, total 125,569**, so a reload now would change nothing. Our inference, not stated by Cerema: the files came first and the API (`apidf-preprod`, labelled beta/preprod) lags. We call the right endpoint: `/dvf_opendata/` lists only `mutations`, no version parameter was found, and the API's swagger page answered 503 every time, so a hidden option is not ruled out. The check took about 15 minutes, with first requests of 6 to 271 s (Toulon needed 5 attempts). **To do:** repeat the count check around mid-December and again in January (a scratch script, about 10 minutes; if any count moves, a reload of only those communes is `caffeinate -i poetry run python scripts/load_dvf.py <codes>`, run by Louis, about 75 minutes for all twelve, Toulon alone about 28). Before reloading, check whether any count went DOWN: DGFiP's own files keep only five years, and our loader never deletes, so older rows would stay. Optional: ask datafoncier@cerema.fr when the API will serve 2026.2 (Louis's call). Fallback, only if the API stays stale for months: load from the downloadable files, which would overturn the "API as source" decision and needs its own design.
-- **DPE filters work on listings only:** sold data has no energy rating.
-- **Low-sample stretches of the trend are not dashed yet** (page 1): they show as hollow points, and the legend now says how many periods are thin. A dashed segment needs an extra Altair layer; add it if it reads better.
-- **Monthly listing charts need regular scraping** to fill (one point today); scheduling is Phase 7. Runs so far: 20 Nov and 5 Dec 2026 (the second with full coverage, 4.0.3); a manual run is `poetry run python scripts/scrape_paruvendu.py` (Louis's go).
-- **The month price after a price change is not checked on real data** (4.2.5b): no change is logged yet; tests only. Check it with the price-drop figures below once real changes exist.
-
-### New since 3 December 2026 (page 3 and the design pass)
-- **Page 2's subtitle and banner do not follow the design yet** (the design has a 15px subtitle under the title and a one-line banner, as on page 3). Small; do it when page 2 is next touched.
-- **The design's page 3 offers "All types" and "All communes with listings"**, while its cards describe a single commune and type. Not built: one commune and one type at a time. Revisit if a combined view is wanted.
-- **The design's line "Months below 30 sales carry the low-sample tag" (page 3 monthly chart) is not shown**: the chart does not tag thin months yet.
-- **The "Toulon Market" logo is an image**, so its text uses the system font, not Inter. Draw the words as shapes if it ever looks wrong.
-- **The stylesheet relies on Streamlit's `data-testid` names and keyed-container classes.** Re-check the pages with the Playwright screenshots after any Streamlit upgrade (the version is pinned to 1.67.x).
-- **"Collecting since" shows the month only** ("Nov 2026"), not the day of the design: the monthly data does not carry the first day seen.
-- **The page 2 monthly listing count can sit above the top gridline** (109 against a top line at 100); harmless, revisit when more months exist.
-
-### New since 4 November 2026
-- **The first-request retry budget is thin.** Hyères needed 4 of its 5 attempts in the second full load. A failed commune is recorded and can be re-run with the command the report prints, so a failure costs time, not data; consider raising the budget before scheduling (Phase 7).
-- **`clean_transactions([])` raises `KeyError: 'price'`** (an empty list gives a DataFrame with no `price` column). The runner skips an empty fetch, so it is harmless today; decide whether to fix it at the source.
-- **`transactions` has no address or neighbourhood, only `commune_code`.** "Toulon Centre" comparables (Phase 5) cannot be narrowed below the commune of Toulon (47,213 rows) with today's data. Check whether the DVF+ API offers a finer field before deciding; otherwise document the approximation.
-- **The price-drop figures of the listing statistics are not checked on real data.** No price change has been logged yet (the price-changes table is empty), so only the tests cover them. Check them against the database once real changes exist, after a few more real scrapes.
-- **Listings of other types get no price statistics** (Immeuble, Parking / Garage and any other label are counted as "unmatched"). If the dashboard needs buildings or other types, that belongs with the building-level analysis (4.1.4, V2).
-- **"Gone" will include listings that only left the visible window.** Idea for Phase 7: before marking a listing gone, check its own page (does the URL still answer?), or require more misses.
-- **New-build has no usable price per m2 since 2019.** Sales continue (300 to 1,000 a year in the twelve communes), but almost all lack a built surface, so new-build is left out of the market statistics (PR #38). A yearly count of new-build sales needs no surface and could be a dashboard extra: left out of V1 in `dashboard-structure.md`, revisit after the first dashboard works.
-- **Asking-price pages will only have data for Toulon** (and one house in Le Revest). Decide, before or after the dashboard is built, whether to scrape more communes (other search URLs). The dashboard shows "no data" for the others meanwhile.
-- **Unexplained, harmless:** one attempt (Six-Fours, second full load) logged a 65 s read timeout after only about 31 s.
-- **No real DGFiP/Cerema refresh observed yet.** Counts were identical on 24 Oct, 3 Nov, 4 Nov and 3 Dec 2026 (after the October releases, see the 4.2.10 item above). The first real refresh will show how often an existing mutation is revised (the update branch of the loader has met no real revision).
-- **Claude Code setup tasks** are listed in `progress.md` (Next steps). The terminal `claude` command is v2.1.159 and outdated; the VS Code extension updates itself. Update the terminal one only if it will be used (`claude update`, or `brew upgrade claude-code` on Homebrew).
-
-### Carried over
-- **Nothing orchestrates the daily/semi-annual run end to end** (Phase 7). The DVF refresh is a manual command for now (`poetry run python scripts/load_dvf.py`, about 75 minutes). When the whole flow is orchestrated, a loader of stored listings must include already-marked ones (else a returning listing looks new and its insert fails on the existing id), and must not send raw SQL containing `%` through pandas under psycopg (use `text()` or a SQLAlchemy select).
-- Semi-annual DVF refresh idea: compare each commune's reported `count` before refetching it, to skip unchanged communes (parked for Phase 7).
-- Filter delisted listings out of the dashboard and the AI analysis (Phases 4–5); decide what happens to the corresponding Notion entry (Phase 6). Phases 4–5 must also exclude null-price DVF rows from price aggregates and comparables (rule in `decisions.md`).
-- Tune the two-misses threshold using the reinstated counts once real runs exist; consider an exact miss-counter if the daily-cadence assumption ever breaks.
-- V2: exploit price-change history as an investment signal (repeated drops → lower-offer indicator); full field-level change history for listings; two-directional Supabase ↔ Notion sync.
-- Nationwide commune resolution via `geo.api.gouv.fr`.
-- Building/multi-unit price analysis via DVF's bucketed fields.
-- Multi-commune/multi-parcel DVF mutations labelled as single-unit sales — root cause unresolved (`idmutation=141626`). `commune_code` is `l_codinsee[0]` (the primary commune), so it does not depend on which commune was queried. New data: 216 mutations were returned by two communes in the full load, and 49 rows have a primary commune outside the twelve.
-- `price_per_terrain_m2` for land-only ParuVendu listings.
-- `has_asterisk` meaning, still unresolved.
-- Migration-tracking table (`schema_migrations`) — deferred until a second migration strains manual ordering (four migrations exist; still manageable).
-- Git Guide additions: the new ones are in `git-guide.md` (section 14). The Notion copy of the Git Guide still needs them.
-- FastAPI as a standalone learning project — kept as 3.1 on the Dev Roadmap, not part of this project.
+### Later (V2 and ideas)
+- Price-change history as an investment signal; full field-level change history for listings; two-way Supabase and Notion sync (6.3.4).
+- Nationwide commune resolution via `geo.api.gouv.fr`; building and multi-unit price analysis; `price_per_terrain_m2` for land listings; the meaning of `has_asterisk`.
+- A migration-tracking table (`schema_migrations`): eleven numbered migrations are applied by hand in order; add one if ordering ever becomes error-prone.
+- The Notion copy of the Git Guide still lacks the additions in `git-guide.md` (section 14).
+- Claude Code setup checks never done: run `/doctor`, confirm that `Read(./.env)` is denied and that `gh pr merge` always asks.
+- The terminal `claude` command is outdated (the VS Code extension updates itself); update it only if it will be used.
 
 ## Resolved since 3 November 2026
+- **RESOLVED 6 Dec 2026: V1 code review findings** (https://claude.ai/artifact/Q2j3CuWZcMpATfnehLzPmE): the sales-load re-run hint fixed and dead code removed (PR #87), the notes and rules refreshed (PR #88), code comments, docstrings and a shared number helper tidied (`chore/tidy-docstrings`). Only the `pipeline.py` item above is left.
+- **RESOLVED 6 Dec 2026 (V1 review): docs out of date.** `progress.md` and this file had stopped being refreshed after Phase 5 (each PR only added its own entry). Both rewritten; the rule to refresh them in every task's PR is in `CLAUDE.md`, `.claude/rules/notion-and-docs.md` and the `open-and-merge-pr` skill.
+- **No real (writing) run from GitHub, nothing orchestrating the run, the run and the sync started by hand:** resolved 5–6 Dec 2026. `scripts/run_daily.py` runs scrape, insights and Notion sync (PR #76), daily on GitHub Actions (PR #79); the first real run (manual, 6 Dec 07:54 UTC) wrote to the database and Notion. Monthly listing charts now fill from the daily runs.
+- **A paused Supabase project gives an unclear error:** tested 6 Dec 2026 (7.2.3, PR #82): the preflight fails with a hint to restore the project, nothing is written.
+- **A Notion create that fails unclearly may still have made the card; field names checked only by hand:** the sync checks by ParuVendu id before creating (6.3, PR #77), and the field names are tested against a copy of the real schema (`tests/fixtures/notion_pipeline_schema.json`).
+- **Delisted listings in the dashboard, the AI step and Notion:** the dashboard and the insight run read live listings only; a delisted listing's card is kept with a Delisted status (Phase 6).
+- **The insight must follow any change to a listing, not only its price:** the fingerprint covers every fact the model sees, so any change regenerates (5.4.2, PR #70).
+- **DVF+ API problems** (thin first-request retry budget, unexplained timeouts, counts never moving, comparing counts before a refresh): moot since 6 Dec 2026, the API is no longer used (sales come from Cerema's file, PRs #83 and #84). The first file load revised no stored sale and found 6 that Cerema had corrected or dropped.
+- **RESOLVED 6 Dec 2026: 4.2.10 (October 2026 DVF release).** Loaded from Cerema's DVF+ PACA file instead of the API (see `decisions.md`, "Sales load from Cerema's files"). The API-based count check, `dvf_commune_counts` (migration 0007, applied on Supabase) and the API client are no longer needed: the table, the API code and `id_mutation` were removed in PR #84 (migration 0010, applied: checked 6 Dec 2026).
 - **The Notion sync is started by hand** (6.3): resolved 5 Dec 2026, it is stage 3 of the daily run (PR #79).
 - **The default model was not in the code, and nothing wrote a real model answer to `listing_insights`:** Sonnet 5.5 is now `generate.DEFAULT_MODEL`, and the end-to-end run saved an insight for all 13 matching studios (5.4.4, PR #73).
 - **Only about 140 of the Toulon listings were reachable** and **"gone" included listings that only left the visible window:** the scraper now reads every priced listing by price band (780 of 781; 4.0.3, PR #63). The real run brought 63 wrongly-gone listings back. "Gone" still does not mean "sold", and the idea of checking a listing's own page before marking it gone stays open for Phase 7.

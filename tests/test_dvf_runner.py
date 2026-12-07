@@ -40,10 +40,10 @@ REVEST, PRADET, CARQUEIRANNE = "83103", "83098", "83034"
 _REAL_LOAD = load_transactions
 
 
-def _transaction(id_mutation: int, **overrides: Any) -> Transaction:
+def _transaction(number: int, **overrides: Any) -> Transaction:
     """A complete Transaction; tests only spell out what they care about."""
     base = Transaction(
-        id_mutation=id_mutation,
+        sale_id=str(number),
         date=date(2025, 3, 14),
         year=2025,
         price=250000.0,
@@ -90,7 +90,7 @@ def sqlite_engine() -> Engine:
     Table(
         "transactions",
         metadata,
-        Column("id_mutation", Integer, primary_key=True, autoincrement=False),
+        Column("sale_id", String, primary_key=True),
         Column("date", Date, nullable=False),
         Column("year", Integer, nullable=False),
         Column("price", Float, nullable=True),
@@ -108,12 +108,10 @@ def sqlite_engine() -> Engine:
     return engine
 
 
-def _stored_ids(engine: Engine) -> list[int]:
+def _stored_ids(engine: Engine) -> list[str]:
     table = Table("transactions", MetaData(), autoload_with=engine)
     with engine.connect() as connection:
-        return list(
-            connection.execute(select(table.c.id_mutation).order_by(table.c.id_mutation)).scalars()
-        )
+        return list(connection.execute(select(table.c.sale_id).order_by(table.c.sale_id)).scalars())
 
 
 def _run(codes: list[str], engine: Engine, fetch) -> list[CommuneResult]:
@@ -146,7 +144,7 @@ def test_every_commune_is_fetched_once_in_order_and_loaded(sqlite_engine: Engine
         LoadSummary(inserted=1, updated=0, unchanged=0),
         LoadSummary(inserted=3, updated=0, unchanged=0),
     ]
-    assert _stored_ids(sqlite_engine) == [1, 2, 3, 4, 5, 6]
+    assert _stored_ids(sqlite_engine) == ["1", "2", "3", "4", "5", "6"]
 
 
 def test_the_pause_happens_between_communes_only(sqlite_engine: Engine):
@@ -171,7 +169,7 @@ def test_an_empty_fetch_is_skipped_and_the_run_continues(sqlite_engine: Engine):
     assert [r.status for r in results] == ["skipped", "loaded"]
     assert results[0].fetched == 0
     assert results[0].summary is None
-    assert _stored_ids(sqlite_engine) == [1]
+    assert _stored_ids(sqlite_engine) == ["1"]
 
 
 def test_a_failing_fetch_is_recorded_and_the_next_commune_still_loads(sqlite_engine: Engine):
@@ -186,7 +184,7 @@ def test_a_failing_fetch_is_recorded_and_the_next_commune_still_loads(sqlite_eng
     assert results[0].error is not None
     assert "RuntimeError" in results[0].error
     assert "502" in results[0].error
-    assert _stored_ids(sqlite_engine) == [1]
+    assert _stored_ids(sqlite_engine) == ["1"]
 
 
 def test_a_malformed_commune_is_recorded_naming_the_column_and_writes_nothing(
@@ -200,7 +198,7 @@ def test_a_malformed_commune_is_recorded_naming_the_column_and_writes_nothing(
     assert [r.status for r in results] == ["failed", "loaded"]
     assert results[0].error is not None
     assert "surface_bati" in results[0].error
-    assert _stored_ids(sqlite_engine) == [3]  # nothing from the broken commune
+    assert _stored_ids(sqlite_engine) == ["3"]  # nothing from the broken commune
 
 
 def test_a_database_failure_in_one_commune_does_not_stop_the_run(sqlite_engine: Engine):
@@ -222,7 +220,7 @@ def test_a_database_failure_in_one_commune_does_not_stop_the_run(sqlite_engine: 
     assert [r.status for r in results] == ["failed", "loaded"]
     assert results[0].error is not None
     assert "IntegrityError" in results[0].error
-    assert _stored_ids(sqlite_engine) == [2]
+    assert _stored_ids(sqlite_engine) == ["2"]
 
 
 def test_ctrl_c_stops_the_run_and_keeps_what_was_already_loaded(sqlite_engine: Engine):
@@ -231,7 +229,7 @@ def test_ctrl_c_stops_the_run_and_keeps_what_was_already_loaded(sqlite_engine: E
     with pytest.raises(KeyboardInterrupt):
         _run([REVEST, PRADET], sqlite_engine, fetch)
 
-    assert _stored_ids(sqlite_engine) == [1]
+    assert _stored_ids(sqlite_engine) == ["1"]
 
 
 def test_a_long_error_is_cut_to_the_maximum_and_keeps_its_start(sqlite_engine: Engine):
@@ -257,7 +255,7 @@ def test_a_mutation_shared_by_two_communes_is_stored_once(sqlite_engine: Engine)
 
     assert first.summary == LoadSummary(inserted=2, updated=0, unchanged=0)
     assert second.summary == LoadSummary(inserted=1, updated=0, unchanged=1)
-    assert _stored_ids(sqlite_engine) == [1, 2, 3]
+    assert _stored_ids(sqlite_engine) == ["1", "2", "3"]
 
 
 def test_a_rerun_of_the_whole_load_reports_everything_unchanged(sqlite_engine: Engine):
@@ -329,7 +327,10 @@ def test_the_report_has_a_line_per_commune_correct_totals_and_the_rerun_hint():
         "Total: 2 loaded, 1 skipped, 1 failed | 15 fetched, 12 inserted, 1 updated, 2 unchanged"
         in report
     )
-    assert "Re-run the failed communes with: poetry run python scripts/load_dvf.py 83034" in report
+    assert (
+        "Re-run the failed communes with: poetry run python scripts/load_dvf_file.py <file> 83034"
+        in report
+    )
 
 
 def test_a_clean_report_has_no_rerun_hint():

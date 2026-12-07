@@ -2,7 +2,7 @@
 
 ## Before every PR
 - Run all three: `poetry run pytest`, `poetry run ruff check .`, `poetry run pyright`. Ruff and Pyright run project-wide, as CI runs them; a scoped run hides errors. Ruff: line length 100, rules E/F/I/UP/B/SIM, target py312.
-- Run `poetry run ruff format src tests scripts` before committing, so `git diff` shows only real changes (Claude's edits do not trigger VS Code's format-on-save).
+- Run `poetry run ruff format .` before committing, so `git diff` shows only real changes (Claude's edits do not trigger VS Code's format-on-save).
 - Report what was run and the real result (counts, errors), never just "tests pass".
 
 ## Writing tests

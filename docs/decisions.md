@@ -1,6 +1,6 @@
 # Decisions log
 
-_Last updated: 5 December 2026. Decisions and their reasons, so they are not re-litigated. Older entries keep their original wording; later evidence is added in italics. The working rules written for the claude.ai chat workflow are archived in `archive/claude-ai-working-conventions.md`; the current rules are in `CLAUDE.md` and `.claude/rules/`._
+_Last updated: 6 December 2026. Decisions and their reasons, so they are not re-litigated. Older entries keep their original wording; later evidence is added in italics, and a reversed decision says where it was reversed. The current working rules are in `CLAUDE.md` and `.claude/rules/` (the claude.ai-era conventions file was deleted in the V1 review; it is in git history)._
 
 ## Decisions log
 
@@ -29,14 +29,14 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **Shared plumbing built at the second/third use:** `get_engine()` with `pool_pre_ping`, `run_in_transaction()` retry helper. DB retry tuning (1s/2s/4s) is deliberately separate from the DVF+ API client's.
 - **Classification stays truthful; the write step decides** whether anything needs doing.
 
-**DVF fetch and data (PRs #25–#27)**
+**DVF fetch and data (PRs #25–#27)** _(the API parts are reversed: since 6 Dec 2026 sales come from Cerema's file, see "Sales load from Cerema's files")_
 - **Mutations with no price are kept** (price nullable), consistent with the cleaning rule that no rows are dropped; only a null value becomes `None`, an absent key still raises. `is_market_transaction` False for such rows means "unusable for price analysis".
 - **A commune is fetched completely or the call fails.** The page ceiling is derived from the API's `count`, not a fixed number; a hit ceiling with pages pending, a missing `count`, or a distinct-row count different from `count` raises `IncompleteFetchError`. Silent truncation is the worst failure because everything downstream (comparables for the AI step) trusts the table.
 - **No automatic re-walk of a commune on a count mismatch in V1.** A re-walk costs minutes; measure how often mismatches happen first. The loader will process one commune at a time and is repeatable. *(Measured 3–4 Nov 2026: no count mismatch in 24 full walks, so still no re-walk.)*
 - **`allow_partial=True` is the only way to get a partial fetch**, an explicit opt-in for sampling.
 - **First request: 65 s timeout, 5 attempts; later pages: 15 s, 3 attempts.** Chosen from timing tests; the explanation for the first-request slowness is unproven and the code comment says only what was observed. *(Evidence from two full loads: no commune exhausted its attempts, but Hyères needed 4 of 5; revisit before scheduling in Phase 7.)*
 
-**DVF load design (agreed by Louis on 3 Nov 2026; built in PR #28, see "DVF load as built" below)**
+**DVF load design (agreed by Louis on 3 Nov 2026; built in PR #28, see "DVF load as built" below)** _(still how the load works, except the key: `sale_id` replaced `id_mutation` on 6 Dec 2026)_
 - **One commune at a time:** fetch → parse → clean → validate → upsert in its own transaction, so a failed commune costs only itself and a re-run is safe. A mutation fetched through two communes is the same row both times (`commune_code` is `l_codinsee[0]`, not the commune queried), so the second upsert finds it unchanged.
 - **Upsert on `id_mutation`, updating an existing row only when it actually differs;** report inserted / updated / unchanged. The load never deletes a mutation.
 - **Batches of about 1,000 rows** (13 columns × 1,000 = 13,000 bind parameters, far below Postgres's limit of 65,535 per statement).
@@ -236,3 +236,25 @@ _Last updated: 5 December 2026. Decisions and their reasons, so they are not re-
 - **A check-in failure never changes the run's result,** and the log shows only the error type, because the HTTP library's error text contains the secret address.
 - **No JSON logs.** The stage reports already carry the counts; the run's GitHub summary page (failures first) makes them findable. One reader, public repo: readable beats machine-readable.
 - **Failure tests are dry runs only:** the manual button's "break on purpose" (database or notion) forces a dry run, so a test can never write or pay.
+
+## Sales load from Cerema's files, 7.3 (6 Dec 2026)
+- **Reverses "the DVF+ API is the source".** The API (`apidf-preprod`, preprod/beta) timed out or answered 502 for half the communes in a 48-minute check, and still had no October 2026 data seven weeks after Cerema published it as files. Louis proposed loading the files twice a year instead.
+- **The file is Cerema's DVF+ CSV for region 93 (PACA), not DGFiP's raw "Demandes de valeurs foncieres" files.** The raw files have one line per parcel and no sale id. The DVF+ CSV has the same 22 fields under the same names as the API, and 99.995% of our stored sales have an exact twin in it.
+- **The key is `idmutinvar`, stored as `transactions.sale_id` (text).** `idmutation` is renumbered in every release (0 of our ids matched the file), so it cannot identify a sale across releases. `idmutinvar` is identical in the API and in the file.
+- **Migration in three steps so the daily run never breaks:** 0008 adds an empty `sale_id` and a unique index, a one-time backfill pairs each stored sale with its file twin by content, 0009 makes `sale_id` the primary key and keeps `id_mutation` as a nullable leftover (a later migration drops it).
+- **A sale is kept when any of its communes is one of ours** (49 stored sales span a neighbouring commune and one of ours and the API returned them), filed once under the first of our communes it lists. Its `commune_code` stays the first commune listed, as before.
+- **The 6 stored sales with no twin were deleted by the backfill:** the file holds their current version (land area corrected, two houses merged into one sale) or the sale left the source. This is the one place the project deletes sales, done once, by explicit approval.
+- **Loading is manual, twice a year** (`scripts/load_dvf_file.py`, after downloading the zip), because the file hosts (Box, Cerema) are not reachable from every environment and have no checksum. A monthly check of data.gouv.fr tells us when a new release exists.
+- **Side effects, accepted:** the newest quarters of each release are incomplete (Cerema says so), a release can revise earlier sales, so insights regenerate when a sale figure changes.
+
+## Public dashboard hosting (6 Dec 2026)
+- **Streamlit Community Cloud, public, free.** Louis wants recruiters to open the dashboard without asking him, and to see fresh numbers without running it locally. It is the only free option made for Streamlit with no cold start while awake; the others were a poor fit (Hugging Face needs PRO for Streamlit since mid-2026, Render free sleeps after 15 min and takes about a minute to wake, Railway costs $5 a month, Fly.io has no free tier).
+- **The Opportunities page is removed, not hidden.** Louis: Notion does that job better. It also keeps ParuVendu listing-level content off a public site (their terms forbid republishing it, see the parking lot). Its ranking code was removed with it, since nothing else used it; git history keeps it.
+- **A separate read-only database login, `dashboard_reader` (migration 0011).** The repo and the app are public, so the hosted app must not hold the pipeline's owner login. The role can only SELECT the three tables the pages use, through SELECT-only policies (row-level security stays on for everyone else); `listing_insights` is not granted. Its sessions are read-only and limited to 30 s. The password is set by Louis in the Supabase SQL editor and lives only in Community Cloud's secrets.
+- **The app deploys from a branch, so merge needs a switch.** Community Cloud follows one branch. It was deployed from `feat/public-dashboard` to test before merging, then must be switched to `main` before the branch is deleted, or the app breaks.
+- **Supabase free-plan pause:** not expected any more, because the daily GitHub run touches the database every day (Supabase pauses after about 7 days of low activity). If it ever happens, the app shows its "database is not reachable" message.
+
+## Portfolio README and license (6 Dec 2026)
+- **MIT license.** The repo is public and shown to recruiters; without a license nobody may legally reuse the code, and a missing one reads as an oversight. MIT is the common short permissive choice and takes nothing from Louis (he keeps the copyright). Louis had not met the term; it was explained in the thread and he validated the README that carries it.
+- **The README leads with decisions and results, not setup.** The reader is a recruiter: the pitch, the diagram, the choices worth defending and the numbers come before how to run it. Detail stays in `docs/`.
+- **Real screenshots of the public dashboard in `docs/images/`,** 1600 px wide PNGs (about 400 KB each), aggregates only, so no listing content is republished.
