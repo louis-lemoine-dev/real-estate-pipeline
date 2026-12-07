@@ -33,7 +33,7 @@ Defined once in `dvf/communes.py` (`DEFAULT_COMMUNE_CODES`); the loader and the 
 - Streamlit agent skill (Claude Code reads it as `/developing-with-streamlit`): `poetry run streamlit skills --yes` links `.agents/skills/` and `.claude/skills/` to the skill bundled in the installed Streamlit (gitignored). Re-run it after rebuilding `.venv` or upgrading Streamlit if the links break. Its advice never overrides `CLAUDE.md`.
 
 - Screenshot the running app (Playwright, installed in a scratch virtual environment outside the project, with Chromium and WebKit): `<venv>/bin/python scratch/scratch_shot.py "" asking_prices asking_vs_sold` (gitignored script; `WAIT_MS=12000` for the slow page 1 commune chart). Check Safari layout with WebKit, not only Chromium.
-## Pausing and resuming the daily run (7.2.3, checked 5 Dec 2026)
+## Pausing and resuming the daily run (7.2.3, checked 5 to 7 Dec 2026)
 
 - **Pause:** GitHub, Actions tab > "Daily run" (left list) > "..." (top right) > Disable workflow. **Resume:** same place, Enable workflow. Nothing is rebuilt and the secrets stay. The same switch through the API: `PUT repos/<owner>/<repo>/actions/workflows/daily-run.yml/disable` (or `/enable`); the state reads `disabled_manually`, then `active`.
 - **Pause the watchdog too:** with the daily run off, healthchecks.io gets no check-in and emails "down" after a day plus 2 hours. Pause the check there (healthchecks.io > the check > Pause) when pausing on purpose; a ping resumes it, so the first run back un-pauses it (unless the check's "manual resume" option is on).
@@ -44,6 +44,7 @@ Defined once in `dvf/communes.py` (`DEFAULT_COMMUNE_CODES`); the loader and the 
   - Listings that appeared during the pause all get an insight at once; the $1 per-run cap spreads them over a few runs (reaching the cap is a warning, not a failure).
   - The scrape's safety check compares today's total with the stored live total (it stops below half), so a pause alone does not trip it.
   - If Supabase paused itself (free plan, about a week without use), the run stops before reading anything, with "The database did not answer. If the Supabase project is paused ... restore it in the Supabase dashboard, then start the run again". Restore the project (Supabase dashboard), then press Run workflow.
+- **GitHub starts the scheduled run late, not at 05:17 sharp:** 9 hours late on 6 Dec 2026, more than 4 hours late on 7 Dec. The time is "not before". A manual run from the Actions tab starts at once. The healthchecks.io check needs an allowed delay of about 12 hours.
 - **GitHub disables the schedule itself after 60 days without activity in a public repo.** Re-enable it the same way.
 
 ## Tools and resources

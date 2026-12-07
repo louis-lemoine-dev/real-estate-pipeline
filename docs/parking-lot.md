@@ -1,11 +1,11 @@
 # Open questions & parking lot
 
-_Last updated: 6 December 2026 (V1 review: open items regrouped by topic, finished ones moved to Resolved). Each task updates this file in its own PR: add what it leaves open, and move what it settles to Resolved with the outcome._
+_Last updated: 7 December 2026 (7.2.3 notes; V1 review: open items regrouped by topic, finished ones moved to Resolved). Each task updates this file in its own PR: add what it leaves open, and move what it settles to Resolved with the outcome._
 
 ## Open
 
 ### Daily run (Phase 7)
-- **The scheduled run of 6 Dec 2026 (05:17 UTC) never started,** although the workflow was enabled and the cron unchanged; cause unknown (a GitHub drop, or the disable/enable pause test). The 7 Dec run decides: if it is missing too, re-commit the workflow (PR #82, 7.2.3). The missed-run watchdog (healthchecks.io) needs one look after the first scheduled run.
+- **GitHub starts the scheduled run late:** the run due 6 Dec 05:17 UTC began at 14:26 UTC (9 hours late), and the 7 Dec one had not started by 09:00 UTC. The start time stays as it is (decision, 7 Dec 2026). The missed-run watchdog (healthchecks.io) expects a check-in within 2 hours: Louis widens its allowed delay to about 12 hours there, or late runs raise false "down" emails.
 - **The dry run of the whole chain is partial by design:** the insight stage sees the database as before the scrape, so listings a real run would add are not shown.
 - **GitHub disables the schedule after 60 days without repo activity** (public repo): re-enable it in the Actions tab after a long pause.
 - **Masking of a Supabase project id inside an error message is unexercised:** the database user is plain `postgres`, so there is no id to hide; the mask step matters only if the URL ever changes to a `postgres.<id>` user. The raw connection error does print the pooler's public address.
@@ -64,6 +64,7 @@ _Last updated: 6 December 2026 (V1 review: open items regrouped by topic, finish
 - **RESOLVED 6 Dec 2026: V1 code review findings** (https://claude.ai/artifact/Q2j3CuWZcMpATfnehLzPmE): the sales-load re-run hint fixed and dead code removed (PR #87), the notes and rules refreshed (PR #88), code comments, docstrings and a shared number helper tidied (`chore/tidy-docstrings`). Only the `pipeline.py` item above is left.
 - **RESOLVED 6 Dec 2026 (V1 review): docs out of date.** `progress.md` and this file had stopped being refreshed after Phase 5 (each PR only added its own entry). Both rewritten; the rule to refresh them in every task's PR is in `CLAUDE.md`, `.claude/rules/notion-and-docs.md` and the `open-and-merge-pr` skill.
 - **No real (writing) run from GitHub, nothing orchestrating the run, the run and the sync started by hand:** resolved 5–6 Dec 2026. `scripts/run_daily.py` runs scrape, insights and Notion sync (PR #76), daily on GitHub Actions (PR #79); the first real run (manual, 6 Dec 07:54 UTC) wrote to the database and Notion. Monthly listing charts now fill from the daily runs.
+- **"The scheduled run of 6 Dec 2026 never started":** it did start, 9 hours late (14:26 UTC), after the disable/enable test, as a real run that finished OK. The cause was GitHub's lateness, not the pause test (7.2.3, PR #82, 7 Dec 2026).
 - **A paused Supabase project gives an unclear error:** tested 6 Dec 2026 (7.2.3, PR #82): the preflight fails with a hint to restore the project, nothing is written.
 - **A Notion create that fails unclearly may still have made the card; field names checked only by hand:** the sync checks by ParuVendu id before creating (6.3, PR #77), and the field names are tested against a copy of the real schema (`tests/fixtures/notion_pipeline_schema.json`).
 - **Delisted listings in the dashboard, the AI step and Notion:** the dashboard and the insight run read live listings only; a delisted listing's card is kept with a Delisted status (Phase 6).

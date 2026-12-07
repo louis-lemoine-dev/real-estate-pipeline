@@ -258,3 +258,7 @@ _Last updated: 6 December 2026. Decisions and their reasons, so they are not re-
 - **MIT license.** The repo is public and shown to recruiters; without a license nobody may legally reuse the code, and a missing one reads as an oversight. MIT is the common short permissive choice and takes nothing from Louis (he keeps the copyright). Louis had not met the term; it was explained in the thread and he validated the README that carries it.
 - **The README leads with decisions and results, not setup.** The reader is a recruiter: the pitch, the diagram, the choices worth defending and the numbers come before how to run it. Detail stays in `docs/`.
 - **Real screenshots of the public dashboard in `docs/images/`,** 1600 px wide PNGs (about 400 KB each), aggregates only, so no listing content is republished.
+
+## Daily run start time (7 Dec 2026, 7.2.3)
+- **The start time stays at 05:17 UTC, although GitHub starts it late.** Two scheduled runs in a row came late (9 hours on 6 Dec, more than 4 hours on 7 Dec). The data changes slowly and a run at 15:00 is as useful as one at 06:17, and no other hour is known to be better. Louis chose to leave it (card, 7 Dec 2026). The cost is on the missed-run watchdog, whose allowed delay is widened to about 12 hours so a late run does not look like a missed one.
+- **The database-down message is added in front of the raw error, not instead of it:** the plain sentence tells Louis what to do, the raw error stays for anything that is not a paused project.
