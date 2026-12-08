@@ -23,7 +23,6 @@ import requests
 
 from real_estate_pipeline.pipeline import (
     STAGE_FAILED,
-    STAGE_NOT_BUILT,
     STAGE_NOT_RUN,
     DailyRunResult,
     format_daily_report,
@@ -44,7 +43,7 @@ def github_summary(result: DailyRunResult) -> str:
     if result.preflight_error:
         lines.append(f"- **Preflight failed**, no stage ran: `{result.preflight_error}`")
     for stage in result.stages:
-        mark = {STAGE_FAILED: "FAILED", STAGE_NOT_RUN: "not run", STAGE_NOT_BUILT: "empty"}
+        mark = {STAGE_FAILED: "FAILED", STAGE_NOT_RUN: "not run"}
         label = mark.get(stage.status, stage.status)
         line = f"- **{stage.name}**: {label}"
         if stage.status in (STAGE_FAILED, STAGE_NOT_RUN):

@@ -25,7 +25,6 @@ from real_estate_pipeline.pipeline import (
     INSIGHT_STAGE,
     SCRAPE_STAGE,
     STAGE_FAILED,
-    STAGE_NOT_BUILT,
     STAGE_NOT_RUN,
     STAGE_OK,
     STAGE_WARNING,
@@ -135,19 +134,6 @@ def test_warnings_make_the_stage_ok_with_warnings() -> None:
     outcomes = run_stages([Stage("a", lambda: StageReport("t", warnings=("careful",)), False)])
     assert outcomes[0].status == STAGE_WARNING
     assert outcomes[0].warnings == ("careful",)
-
-
-def test_a_slot_not_built_is_skipped_without_failing() -> None:
-    calls: list[str] = []
-    outcomes = run_stages([Stage("sync", None, True), ok_stage("after", calls)])
-    assert outcomes[0].status == STAGE_NOT_BUILT
-    assert calls == ["after"]
-
-
-def test_a_slot_not_built_after_a_stopping_failure_is_reported_not_run() -> None:
-    calls: list[str] = []
-    outcomes = run_stages([raising_stage("scrape", calls, stops=True), Stage("sync", None, False)])
-    assert outcomes[1].status == STAGE_NOT_RUN
 
 
 def test_each_stage_is_timed() -> None:
@@ -496,13 +482,13 @@ def test_run_daily_fails_when_a_stage_fails() -> None:
     assert result.failed
 
 
-def test_warnings_and_empty_slots_do_not_fail_the_run() -> None:
+def test_warnings_do_not_fail_the_run() -> None:
     result = DailyRunResult(
         dry_run=False,
         started_at=NOW,
         stages=[
             StageOutcome("a", STAGE_WARNING, warnings=("w",)),
-            StageOutcome("b", STAGE_NOT_BUILT),
+            StageOutcome("b", STAGE_OK),
         ],
     )
     assert not result.failed
@@ -524,7 +510,7 @@ def test_report_of_a_good_run() -> None:
         stages=[
             StageOutcome(SCRAPE_STAGE, STAGE_OK, report="line one\nline two", seconds=125.4),
             StageOutcome(INSIGHT_STAGE, STAGE_WARNING, report="ins", warnings=("w1",), seconds=9),
-            StageOutcome(SYNC_STAGE, STAGE_NOT_BUILT),
+            StageOutcome(SYNC_STAGE, STAGE_OK, report="synced", seconds=3),
         ],
     )
     assert format_daily_report(result) == "\n".join(
@@ -539,7 +525,8 @@ def test_report_of_a_good_run() -> None:
             "   warning: w1",
             "   ins",
             "",
-            "3. Notion sync: not built yet",
+            "3. Notion sync: ok (3s)",
+            "   synced",
             "",
             "RESULT: OK",
         ]

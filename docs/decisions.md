@@ -1,6 +1,6 @@
 # Decisions log
 
-_Last updated: 6 December 2026. Decisions and their reasons, so they are not re-litigated. Older entries keep their original wording; later evidence is added in italics, and a reversed decision says where it was reversed. The current working rules are in `CLAUDE.md` and `.claude/rules/` (the claude.ai-era conventions file was deleted in the V1 review; it is in git history)._
+_Last updated: 8 December 2026. Decisions and their reasons, so they are not re-litigated. Older entries keep their original wording; later evidence is added in italics, and a reversed decision says where it was reversed. The current working rules are in `CLAUDE.md` and `.claude/rules/` (the claude.ai-era conventions file was deleted in the V1 review; it is in git history)._
 
 ## Decisions log
 
@@ -221,7 +221,7 @@ _Last updated: 6 December 2026. Decisions and their reasons, so they are not re-
 - **A failed scrape stops the run; a failed insight stage does not stop the later stages.** No insights from stale data, but a sync reading already-stored insights is still useful and paid-for insights are never lost.
 - **The insight stage counts as failed when every listing sent to the model failed,** not only when it raises. That pattern means a bad key or an outage; as a warning it would look like a quiet day. Some failures among successes, or reaching the spending cap, are warnings (the next run retries).
 - **Check first, then run:** the database must answer and, on a real run, the API key must be set, before anything is read or paid for. A dry run needs no key.
-- **The Notion sync is an empty slot** (`run=None`, "not built yet") until 6.3, so the schedule can be built now without waiting.
+- **The Notion sync is an empty slot** (`run=None`, "not built yet") until 6.3, so the schedule can be built now without waiting. _(The sync was built in 6.3 and the slot removed on 8 Dec 2026: every stage now has a function.)_
 
 ## Daily run on GitHub, 7.2.1 and 7.2.2 (5 Dec 2026)
 - **GitHub Actions, not the Mac:** a dry run on the PR showed ParuVendu answers GitHub's machines as well as the Mac. Running on the Mac (launchd) stays the fallback if the site starts refusing them.
@@ -231,7 +231,7 @@ _Last updated: 6 December 2026. Decisions and their reasons, so they are not re-
 - **The Notion sync joins the daily run as stage 3,** failed only when it cannot start or every listing failed, and never stopping an earlier stage (as decided at 7.1.2).
 
 ## Failure alerts, 7.4 (5 Dec 2026)
-- **GitHub's failure email plus a missed-run watchdog (healthchecks.io),** chosen by Louis over "email only" and "email plus an issue". Reason: the real risk is a run that never starts (schedule disabled, outage), which looks like a quiet market, and only an outside check that waits for a check-in notices that. Setup: period 1 day, grace 2 hours; the ping address is the optional secret `HEALTHCHECK_URL`.
+- **GitHub's failure email plus a missed-run watchdog (healthchecks.io),** chosen by Louis over "email only" and "email plus an issue". Reason: the real risk is a run that never starts (schedule disabled, outage), which looks like a quiet market, and only an outside check that waits for a check-in notices that. Setup: period 1 day, grace about 12 hours (widened on 8 Dec 2026 from the first, shorter setting, because GitHub starts the scheduled run late; see the start-time decision below); the ping address is the optional secret `HEALTHCHECK_URL`.
 - **Only scheduled real runs check in.** A dry run or a manual run would make a broken schedule look healthy. A failed run calls the `/fail` address.
 - **A check-in failure never changes the run's result,** and the log shows only the error type, because the HTTP library's error text contains the secret address.
 - **No JSON logs.** The stage reports already carry the counts; the run's GitHub summary page (failures first) makes them findable. One reader, public repo: readable beats machine-readable.

@@ -1,15 +1,14 @@
 # Open questions & parking lot
 
-_Last updated: 7 December 2026 (7.2.3 notes; V1 review: open items regrouped by topic, finished ones moved to Resolved). Each task updates this file in its own PR: add what it leaves open, and move what it settles to Resolved with the outcome._
+_Last updated: 8 December 2026 (V1 review fully closed). Each task updates this file in its own PR: add what it leaves open, and move what it settles to Resolved with the outcome._
 
 ## Open
 
 ### Daily run (Phase 7)
-- **GitHub starts the scheduled run late:** the run due 6 Dec 05:17 UTC began at 14:26 UTC (9 hours late), and the 7 Dec one began at 17:00 UTC (almost 12 hours late); both finished OK. The start time stays as it is (decision, 7 Dec 2026). The missed-run watchdog (healthchecks.io) expects a check-in within 2 hours: Louis widens its allowed delay to about 12 hours there, or late runs raise false "down" emails.
+- **GitHub starts the scheduled run late:** the run due 6 Dec 05:17 UTC began at 14:26 UTC (9 hours late), and the 7 Dec one began at 17:00 UTC (almost 12 hours late); both finished OK. The start time stays as it is (decision, 7 Dec 2026). The missed-run watchdog (healthchecks.io) allowed delay was widened from 2 to about 12 hours (Louis, 8 Dec 2026), so late runs do not raise false "down" emails.
 - **The dry run of the whole chain is partial by design:** the insight stage sees the database as before the scrape, so listings a real run would add are not shown.
 - **GitHub disables the schedule after 60 days without repo activity** (public repo): re-enable it in the Actions tab after a long pause.
 - **Masking of a Supabase project id inside an error message is unexercised:** the database user is plain `postgres`, so there is no id to hide; the mask step matters only if the URL ever changes to a `postgres.<id>` user. The raw connection error does print the pooler's public address.
-- **V1 review follow-up waiting for PR #82:** `pipeline.py` still has an unused "not built yet" stage slot (all three stages are built) and public result classes without docstrings.
 - **After a pause, listings that went during it get the resume date as `delisted_at`** (days on market overstated), and the insight backlog is spread over several runs by the $1 cap.
 
 ### Sales data (DVF)
@@ -61,7 +60,8 @@ _Last updated: 7 December 2026 (7.2.3 notes; V1 review: open items regrouped by 
 - The terminal `claude` command is outdated (the VS Code extension updates itself); update it only if it will be used.
 
 ## Resolved since 3 November 2026
-- **RESOLVED 6 Dec 2026: V1 code review findings** (https://claude.ai/artifact/Q2j3CuWZcMpATfnehLzPmE): the sales-load re-run hint fixed and dead code removed (PR #87), the notes and rules refreshed (PR #88), code comments, docstrings and a shared number helper tidied (`chore/tidy-docstrings`). Only the `pipeline.py` item above is left.
+- **RESOLVED 8 Dec 2026: the `pipeline.py` follow-up of the V1 review:** the unused "not built yet" stage slot is removed and the result classes have docstrings (`chore/pipeline-cleanup`).
+- **RESOLVED 6 Dec 2026: V1 code review findings** (https://claude.ai/artifact/Q2j3CuWZcMpATfnehLzPmE): the sales-load re-run hint fixed and dead code removed (PR #87), the notes and rules refreshed (PR #88), code comments, docstrings and a shared number helper tidied (`chore/tidy-docstrings`). The `pipeline.py` follow-up was done after PR #82 (above).
 - **RESOLVED 6 Dec 2026 (V1 review): docs out of date.** `progress.md` and this file had stopped being refreshed after Phase 5 (each PR only added its own entry). Both rewritten; the rule to refresh them in every task's PR is in `CLAUDE.md`, `.claude/rules/notion-and-docs.md` and the `open-and-merge-pr` skill.
 - **No real (writing) run from GitHub, nothing orchestrating the run, the run and the sync started by hand:** resolved 5–6 Dec 2026. `scripts/run_daily.py` runs scrape, insights and Notion sync (PR #76), daily on GitHub Actions (PR #79); the first real run (manual, 6 Dec 07:54 UTC) wrote to the database and Notion. Monthly listing charts now fill from the daily runs.
 - **"The scheduled run of 6 Dec 2026 never started":** it did start, 9 hours late (14:26 UTC), after the disable/enable test, as a real run that finished OK. The cause was GitHub's lateness, not the pause test (7.2.3, PR #82, 7 Dec 2026).
