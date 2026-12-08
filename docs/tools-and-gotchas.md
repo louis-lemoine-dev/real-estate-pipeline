@@ -44,7 +44,7 @@ Defined once in `dvf/communes.py` (`DEFAULT_COMMUNE_CODES`); the loader and the 
   - Listings that appeared during the pause all get an insight at once; the $1 per-run cap spreads them over a few runs (reaching the cap is a warning, not a failure).
   - The scrape's safety check compares today's total with the stored live total (it stops below half), so a pause alone does not trip it.
   - If Supabase paused itself (free plan, about a week without use), the run stops before reading anything, with "The database did not answer. If the Supabase project is paused ... restore it in the Supabase dashboard, then start the run again". Restore the project (Supabase dashboard), then press Run workflow.
-- **GitHub starts the scheduled run late, not at 05:17 sharp:** 9 hours late on 6 Dec 2026, more than 4 hours late on 7 Dec. The time is "not before". A manual run from the Actions tab starts at once. The healthchecks.io check needs an allowed delay of about 12 hours.
+- **GitHub starts the scheduled run late, not at 05:17 sharp:** 9 hours late on 6 Dec 2026, almost 12 hours late on 7 Dec. The time is "not before". A manual run from the Actions tab starts at once. The healthchecks.io check needs an allowed delay of about 12 hours.
 - **GitHub disables the schedule itself after 60 days without activity in a public repo.** Re-enable it the same way.
 
 ## Tools and resources
