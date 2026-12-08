@@ -1,6 +1,6 @@
 # Real Estate Pipeline & AI Insights — Progress & Context
 
-_Last updated: 7 December 2026_
+_Last updated: 8 December 2026_
 
 _How this file fits with the others: this is the cumulative log (where we are, what was built, what was learned). The reasoning behind choices is in `decisions.md`, unresolved items in `parking-lot.md`, tooling and gotchas in `tools-and-gotchas.md`, and the working rules in `CLAUDE.md` and `.claude/rules/`. Notion holds the roadmap and the task write-ups._
 
@@ -8,7 +8,7 @@ _How this file fits with the others: this is the cumulative log (where we are, w
 
 A diff-aware pipeline that scrapes ParuVendu listings and loads DVF transactions into Supabase, generates AI-backed investment insights (grounded in real historical comparables) for listings matching fixed criteria, and syncs them into Louis's existing Notion investment-triage workflow. Serves two goals at once: an actual home-buying tool for the Toulon/Var region, and a portfolio piece demonstrating a real, closed-loop, AI-augmented data engineering system. Tracked in its own dedicated Notion roadmap, separate from the Python & Dev Roadmap. Since 8 November 2026 the work continues in Claude Code (VS Code extension); the context files in this repository replace the claude.ai chat Project.
 
-**State in one paragraph:** V1 is complete (6 Dec 2026). Every morning a GitHub Actions run (05:17 UTC) scrapes all of ParuVendu's Toulon listings (about 780, by price band) into Supabase with price history and delisting, asks Claude Sonnet 5.5 for an investment insight on each listing that matches Louis's criteria (Toulon studios at 3,000 €/m² or less), grounded in comparable DVF sales and checked before it is stored, and syncs those listings into Louis's Notion Pipeline database without duplicates or touching his own fields. Failures email Louis and a missed-run watchdog covers a run that never starts. Sales data (130,217 DVF sales of the twelve TPM communes, 2014 to 30 June 2026) comes from Cerema's DVF+ file, loaded by hand when the monthly release watch reports a new file (the old API is gone). A French/English Streamlit dashboard (sold prices, asking prices, asking versus sold, check a price) is public on Streamlit Community Cloud. The repo has a portfolio README (architecture diagram, results, live dashboard link, screenshots) and an MIT license (PR #90). Open: PR #82 (pause and resume test, done, waits for Louis's merge), one small V1 review follow-up in `pipeline.py` after it, and the items in `parking-lot.md`.
+**State in one paragraph:** V1 is complete (6 Dec 2026). Every morning a GitHub Actions run (05:17 UTC) scrapes all of ParuVendu's Toulon listings (about 780, by price band) into Supabase with price history and delisting, asks Claude Sonnet 5.5 for an investment insight on each listing that matches Louis's criteria (Toulon studios at 3,000 €/m² or less), grounded in comparable DVF sales and checked before it is stored, and syncs those listings into Louis's Notion Pipeline database without duplicates or touching his own fields. Failures email Louis and a missed-run watchdog covers a run that never starts. Sales data (130,217 DVF sales of the twelve TPM communes, 2014 to 30 June 2026) comes from Cerema's DVF+ file, loaded by hand when the monthly release watch reports a new file (the old API is gone). A French/English Streamlit dashboard (sold prices, asking prices, asking versus sold, check a price) is public on Streamlit Community Cloud. The repo has a portfolio README (architecture diagram, results, live dashboard link, screenshots) and an MIT license (PR #90). Nothing is in flight; the open items are in `parking-lot.md`.
 
 ## Phase-by-phase log
 
@@ -226,7 +226,7 @@ GitHub Actions CI (ruff + pyright + pytest, three parallel jobs), squash-merged 
 ### Phase 7 — Automation & Scheduling — done (6 Dec 2026; step 7.2.3 in PR #82)
 
 **7.1.1 and 7.1.2 — The daily run in one command, with stop-or-skip rules — built (5 Dec 2026, PR #76, branch `feat/daily-pipeline-run`).** One PR for both tasks, at Louis's choice.
-- **What it does:** `scripts/run_daily.py [--dry-run] [--max-cost]` calls `pipeline.run_daily`. First a check (the database answers `SELECT 1`; on a real run `ANTHROPIC_API_KEY` is set), then three stages in order: the ParuVendu scrape (`run_scrape`), the AI insights (`run_insights`), and an empty Notion-sync slot ("not built yet") until 6.3. Both runners are used unchanged. One report covers every stage and ends with RESULT: OK or FAILED; the exit code is 1 if the check or any stage failed.
+- **What it does:** `scripts/run_daily.py [--dry-run] [--max-cost]` calls `pipeline.run_daily`. First a check (the database answers `SELECT 1`; on a real run `ANTHROPIC_API_KEY` is set), then three stages in order: the ParuVendu scrape (`run_scrape`), the AI insights (`run_insights`), and an empty Notion-sync slot until 6.3 (the slot is removed again in the V1 review, below). Both runners are used unchanged. One report covers every stage and ends with RESULT: OK or FAILED; the exit code is 1 if the check or any stage failed.
 - **Rules (7.1.2):** a failed check runs nothing; a failed scrape stops the run (no insights from stale data); the insight stage is failed if it raises or if every listing sent to the model failed (a bad key or an outage must not look like a quiet day), while some failures among successes or the spending cap are only warnings; a failed insight stage does not stop the sync stage (it will read stored insights, so nothing paid for is lost). Only `Exception` is caught, so Ctrl-C stops the run. Price events and listing updates were already one transaction (3.3.3).
 - **Tests and checks:** 29 in `tests/test_pipeline.py` (fake stages, SQLite for the database check; 1,689 in total with `main`'s). Mutation-checked: 25 mutants, all killed. Real system, read-only (Louis's Mac, separate worktree, `--dry-run`): exit 0, RESULT OK; scrape 783 of 784 (a château with no price is skipped), 3 new and 780 unchanged; insights 782 live, 13 match, all skipped as unchanged, $0. Not checked: a real (writing) run of the whole chain, which is 7.1.3.
 - **Learned:** in a dry run the insight stage sees the database as it was before the scrape (the report says so). The scheduled workflow (7.2) and the keys as GitHub secrets are next; the Notion sync joins when 6.3 is built.
@@ -293,6 +293,11 @@ GitHub Actions CI (ruff + pyright + pytest, three parallel jobs), squash-merged 
 - **Numbers in the README are a snapshot of 6 Dec 2026** (1,652 tests, 130,217 sales, 13 matching studios, "4 pages"); see `parking-lot.md`.
 - Checks: documentation only, so no mutation check; Ruff clean, 1,652 tests pass on the merged `main`. No Notion roadmap row fitted this task, so none was created.
 
+**V1 review, follow-up: the unused stage slot in `pipeline.py` (8 Dec 2026, branch `chore/pipeline-cleanup`), after PR #82.** Waited for #82 because both edit `pipeline.py`.
+- Removed the "not built yet" stage slot (`STAGE_NOT_BUILT`, `Stage.run` could be `None`): all three stages are built, and it was the placeholder of 7.1. `Stage.run` is now always a function; the report and the GitHub summary lose their "not built yet" and "empty" labels, and two tests of the slot are gone.
+- Docstrings added on `Stage`, `StageOutcome`, `DailyRunResult` and `DailyRunResult.failed`.
+- Checks: 1,663 tests pass (the report test now ends on a finished third stage), Ruff and Pyright clean.
+
 ## Notion references
 
 - **Dedicated roadmap** (8 phases, 25 steps; it had 78 tasks before the new 3.5.0 was added): https://app.notion.com/p/3be50849ad7e80a18ab8da6c722471c0
@@ -328,9 +333,8 @@ GitHub Actions CI (ruff + pyright + pytest, three parallel jobs), squash-merged 
 
 ## Next steps
 
-1. **PR #82 (7.2.3, pause and resume):** checks are green and the write-up is drafted; merge on Louis's go, then set 7.2.3 and step 7.2 Done. Louis widens the watchdog's allowed delay in healthchecks.io (see `parking-lot.md`).
-2. **V1 review follow-up, once PR #82 has merged:** remove the unused "not built yet" stage slot in `pipeline.py` and add docstrings to its public result classes.
-3. **Retrospective:** Louis approves the V1 retrospective on Notion (Phase 8 row).
-4. **Next proposed task: duplicate and re-post detection** for listings (about 7% of live listings are doubles; design first). Other candidates are in `parking-lot.md`: insights in French, the neighbourhood list read from Notion, a size-aware price check.
-5. **When the project changes:** check the README's figures (tests, sales, studios, number of dashboard pages) and its architecture diagram, and retake the screenshots if the dashboard layout changes.
-6. **Twice a year:** when the release watch emails, download Cerema's file and run `scripts/load_dvf_file.py` (Louis runs it; see `tools-and-gotchas.md`).
+1. **Louis widens the watchdog's allowed delay in healthchecks.io** (GitHub starts the scheduled run up to about 12 hours late, see `parking-lot.md`).
+2. **Retrospective:** Louis approves the V1 retrospective on Notion (Phase 8 row).
+3. **Next proposed task: duplicate and re-post detection** for listings (about 7% of live listings are doubles; design first). Other candidates are in `parking-lot.md`: insights in French, the neighbourhood list read from Notion, a size-aware price check.
+4. **When the project changes:** check the README's figures (tests, sales, studios, number of dashboard pages) and its architecture diagram, and retake the screenshots if the dashboard layout changes.
+5. **Twice a year:** when the release watch emails, download Cerema's file and run `scripts/load_dvf_file.py` (Louis runs it; see `tools-and-gotchas.md`).

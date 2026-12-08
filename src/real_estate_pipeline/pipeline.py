@@ -64,8 +64,6 @@ STAGE_OK = "ok"
 STAGE_WARNING = "ok, with warnings"
 STAGE_FAILED = "failed"
 STAGE_NOT_RUN = "not run"  # an earlier stage that stops the run failed
-STAGE_NOT_BUILT = "not built yet"  # an empty slot for a stage not built yet
-_NO_TIMING = (STAGE_NOT_RUN, STAGE_NOT_BUILT)  # stages that never started
 
 SCRAPE_STAGE = "Scrape ParuVendu"
 INSIGHT_STAGE = "AI insights"
@@ -88,15 +86,17 @@ class StageReport:
 
 @dataclass(frozen=True)
 class Stage:
-    """One step of the run. `run` is None for a slot that is not built yet."""
+    """One step of the run: its name, what it runs, and whether its failure stops the run."""
 
     name: str
-    run: Callable[[], StageReport] | None
+    run: Callable[[], StageReport]
     stops_run_on_failure: bool
 
 
 @dataclass(frozen=True)
 class StageOutcome:
+    """What a stage ended with: a status, its report, warnings or error, and its duration."""
+
     name: str
     status: str
     report: str = ""
@@ -107,6 +107,8 @@ class StageOutcome:
 
 @dataclass
 class DailyRunResult:
+    """The whole run: dry or real, start time, preflight error and the outcome of each stage."""
+
     dry_run: bool
     started_at: datetime
     preflight_error: str = ""
@@ -114,6 +116,7 @@ class DailyRunResult:
 
     @property
     def failed(self) -> bool:
+        """True when the preflight or any stage failed (the script then exits with code 1)."""
         return bool(self.preflight_error) or any(s.status == STAGE_FAILED for s in self.stages)
 
 
@@ -132,11 +135,6 @@ def run_stages(
         if stopped_by:
             outcomes.append(StageOutcome(stage.name, STAGE_NOT_RUN, error=f"{stopped_by} failed"))
             continue
-        if stage.run is None:
-            logger.info("Stage %r: not built yet, skipped", stage.name)
-            outcomes.append(StageOutcome(stage.name, STAGE_NOT_BUILT))
-            continue
-
         logger.info("Stage %r: starting", stage.name)
         start = clock()
         try:
@@ -314,7 +312,7 @@ def format_daily_report(result: DailyRunResult) -> str:
     if result.preflight_error:
         lines.append(f"Preflight FAILED, no stage was run: {result.preflight_error}")
     for number, stage in enumerate(result.stages, start=1):
-        timing = f" ({_duration(stage.seconds)})" if stage.status not in _NO_TIMING else ""
+        timing = f" ({_duration(stage.seconds)})" if stage.status != STAGE_NOT_RUN else ""
         lines.append("")
         lines.append(f"{number}. {stage.name}: {stage.status}{timing}")
         if stage.status in (STAGE_FAILED, STAGE_NOT_RUN):
