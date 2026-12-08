@@ -333,8 +333,7 @@ GitHub Actions CI (ruff + pyright + pytest, three parallel jobs), squash-merged 
 
 ## Next steps
 
-1. **Louis widens the watchdog's allowed delay in healthchecks.io** (GitHub starts the scheduled run up to about 12 hours late, see `parking-lot.md`).
-2. **Retrospective:** Louis approves the V1 retrospective on Notion (Phase 8 row).
-3. **Next proposed task: duplicate and re-post detection** for listings (about 7% of live listings are doubles; design first). Other candidates are in `parking-lot.md`: insights in French, the neighbourhood list read from Notion, a size-aware price check.
-4. **When the project changes:** check the README's figures (tests, sales, studios, number of dashboard pages) and its architecture diagram, and retake the screenshots if the dashboard layout changes.
-5. **Twice a year:** when the release watch emails, download Cerema's file and run `scripts/load_dvf_file.py` (Louis runs it; see `tools-and-gotchas.md`).
+1. **Retrospective:** Louis approves the V1 retrospective on Notion (Phase 8 row).
+2. **Next proposed task: duplicate and re-post detection** for listings (about 7% of live listings are doubles; design first). Other candidates are in `parking-lot.md`: insights in French, the neighbourhood list read from Notion, a size-aware price check.
+3. **When the project changes:** check the README's figures (tests, sales, studios, number of dashboard pages) and its architecture diagram, and retake the screenshots if the dashboard layout changes.
+4. **Twice a year:** when the release watch emails, download Cerema's file and run `scripts/load_dvf_file.py` (Louis runs it; see `tools-and-gotchas.md`).

@@ -5,7 +5,7 @@ _Last updated: 8 December 2026 (V1 review fully closed). Each task updates this 
 ## Open
 
 ### Daily run (Phase 7)
-- **GitHub starts the scheduled run late:** the run due 6 Dec 05:17 UTC began at 14:26 UTC (9 hours late), and the 7 Dec one began at 17:00 UTC (almost 12 hours late); both finished OK. The start time stays as it is (decision, 7 Dec 2026). The missed-run watchdog (healthchecks.io) expects a check-in within 2 hours: Louis widens its allowed delay to about 12 hours there, or late runs raise false "down" emails.
+- **GitHub starts the scheduled run late:** the run due 6 Dec 05:17 UTC began at 14:26 UTC (9 hours late), and the 7 Dec one began at 17:00 UTC (almost 12 hours late); both finished OK. The start time stays as it is (decision, 7 Dec 2026). The missed-run watchdog (healthchecks.io) allowed delay was widened from 2 to about 12 hours (Louis, 8 Dec 2026), so late runs do not raise false "down" emails.
 - **The dry run of the whole chain is partial by design:** the insight stage sees the database as before the scrape, so listings a real run would add are not shown.
 - **GitHub disables the schedule after 60 days without repo activity** (public repo): re-enable it in the Actions tab after a long pause.
 - **Masking of a Supabase project id inside an error message is unexercised:** the database user is plain `postgres`, so there is no id to hide; the mask step matters only if the URL ever changes to a `postgres.<id>` user. The raw connection error does print the pooler's public address.
