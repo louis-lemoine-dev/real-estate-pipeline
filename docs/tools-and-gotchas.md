@@ -33,6 +33,20 @@ Defined once in `dvf/communes.py` (`DEFAULT_COMMUNE_CODES`); the loader and the 
 - Streamlit agent skill (Claude Code reads it as `/developing-with-streamlit`): `poetry run streamlit skills --yes` links `.agents/skills/` and `.claude/skills/` to the skill bundled in the installed Streamlit (gitignored). Re-run it after rebuilding `.venv` or upgrading Streamlit if the links break. Its advice never overrides `CLAUDE.md`.
 
 - Screenshot the running app (Playwright, installed in a scratch virtual environment outside the project, with Chromium and WebKit): `<venv>/bin/python scratch/scratch_shot.py "" asking_prices asking_vs_sold` (gitignored script; `WAIT_MS=12000` for the slow page 1 commune chart). Check Safari layout with WebKit, not only Chromium.
+## Pausing and resuming the daily run (7.2.3, checked 5 to 7 Dec 2026)
+
+- **Pause:** GitHub, Actions tab > "Daily run" (left list) > "..." (top right) > Disable workflow. **Resume:** same place, Enable workflow. Nothing is rebuilt and the secrets stay. The same switch through the API: `PUT repos/<owner>/<repo>/actions/workflows/daily-run.yml/disable` (or `/enable`); the state reads `disabled_manually`, then `active`.
+- **Pause the watchdog too:** with the daily run off, healthchecks.io gets no check-in and emails "down" after a day plus 2 hours. Pause the check there (healthchecks.io > the check > Pause) when pausing on purpose; a ping resumes it, so the first run back un-pauses it (unless the check's "manual resume" option is on).
+- **While paused the "Run workflow" button does not work either:** GitHub refuses it ("Cannot trigger a 'workflow_dispatch' on a disabled workflow"). Enable first, then test with a dry run.
+- **No catch-up after a resume:** missed days are not run; the next run is the next 05:17 UTC.
+- **First run back after a long pause:**
+  - Listings that disappeared during the pause are marked gone with that day's date, not the day they really went, so their days on market are too long.
+  - Listings that appeared during the pause all get an insight at once; the $1 per-run cap spreads them over a few runs (reaching the cap is a warning, not a failure).
+  - The scrape's safety check compares today's total with the stored live total (it stops below half), so a pause alone does not trip it.
+  - If Supabase paused itself (free plan, about a week without use), the run stops before reading anything, with "The database did not answer. If the Supabase project is paused ... restore it in the Supabase dashboard, then start the run again". Restore the project (Supabase dashboard), then press Run workflow.
+- **GitHub starts the scheduled run late, not at 05:17 sharp:** 9 hours late on 6 Dec 2026, almost 12 hours late on 7 Dec. The time is "not before". A manual run from the Actions tab starts at once. The healthchecks.io check needs an allowed delay of about 12 hours.
+- **GitHub disables the schedule itself after 60 days without activity in a public repo.** Re-enable it the same way.
+
 ## Tools and resources
 
 - **Supabase:** project ref in `CLAUDE.local.md` (the repo is public, so it stays out of tracked files), region `eu-central-2` (Zurich), Session pooler. MCP connector scoped read-only with the custom URL `https://mcp.supabase.com/mcp?project_ref=<project-ref>&read_only=true` (the directory connector grants org-wide access with no way to restrict it). It supports `list_tables` (`verbose=True` for full column metadata) and `execute_sql` for SELECT queries; it cannot write. Writes go through the project's own committed scripts.
